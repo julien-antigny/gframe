@@ -1,0 +1,275 @@
+// Package gframe provides an in-memory, column-oriented DataFrame.
+package gframe
+
+import (
+	"fmt"
+
+	"github.com/julien-antigny/gframe/internal/bitmap"
+)
+
+// DataFrame is an ordered set of named columns with the same number of rows.
+type DataFrame struct {
+	columns []Column
+	index   map[string]int
+	nRows   int
+}
+
+// New creates a DataFrame from the given columns.
+// Columns must be non-nil and have the same length.
+// Their names must be unique and not empty.
+func New(columns ...Column) (*DataFrame, error) {
+	cols := make([]Column, len(columns))
+	copy(cols, columns)
+
+	index := make(map[string]int, len(cols))
+
+	if len(cols) == 0 {
+		return &DataFrame{
+			columns: []Column{},
+			index:   index,
+			nRows:   0,
+		}, nil
+	}
+
+	for i, col := range cols {
+		if col == nil {
+			return nil, fmt.Errorf("column at index %d is nil", i)
+		}
+		if col.Name() == "" {
+			return nil, fmt.Errorf("column at index %d has empty name", i)
+		}
+	}
+
+	nRows := cols[0].Len()
+
+	for i, col := range cols {
+		if col.Len() != nRows {
+			return nil, fmt.Errorf(
+				"column %q has %d rows, expected %d",
+				col.Name(),
+				col.Len(),
+				nRows,
+			)
+		}
+
+		if _, exists := index[col.Name()]; exists {
+			return nil, fmt.Errorf("duplicate column %q", col.Name())
+		}
+
+		index[col.Name()] = i
+	}
+
+	return &DataFrame{
+		columns: cols,
+		index:   index,
+		nRows:   nRows,
+	}, nil
+}
+
+// NumRows returns the number of rows in the DataFrame.
+func (df *DataFrame) NumRows() int {
+	return df.nRows
+}
+
+// NumCols returns the number of columns in the DataFrame.
+func (df *DataFrame) NumCols() int {
+	return len(df.columns)
+}
+
+// Cols returns the column names in order.
+func (df *DataFrame) Cols() []string {
+	cols := make([]string, len(df.columns))
+
+	for i, col := range df.columns {
+		cols[i] = col.Name()
+	}
+
+	return cols
+}
+
+// GetColumn returns the column with the given name, or an error if not found.
+func (df *DataFrame) GetColumn(name string) (Column, error) {
+	i, ok := df.index[name]
+	if !ok {
+		return nil, fmt.Errorf("column %q not found", name)
+	}
+
+	return df.columns[i], nil
+}
+
+// HasColumn reports whether a column with the given name exists.
+func (df *DataFrame) HasColumn(name string) bool {
+	_, ok := df.index[name]
+	return ok
+}
+
+// AddCol returns a new DataFrame with col added at the end.
+// The original DataFrame does not change.
+// The name of col must be unique and its length must match the other columns.
+func (df *DataFrame) AddCol(col Column) (*DataFrame, error) {
+	if _, exists := df.index[col.Name()]; exists {
+		return nil, fmt.Errorf("duplicate column %q", col.Name())
+	}
+
+	if len(df.columns) > 0 && col.Len() != df.columns[0].Len() {
+		return nil, fmt.Errorf(
+			"new column has %d rows, expected %d",
+			col.Len(), df.columns[0].Len(),
+		)
+	}
+
+	cols := make([]Column, len(df.columns)+1)
+	copy(cols, df.columns)
+	cols[len(df.columns)] = col
+
+	return New(cols...)
+}
+
+// Concat returns a new DataFrame with the rows of df followed by those of other.
+// Both DataFrames must have the same column names and types.
+func (df *DataFrame) Concat(other *DataFrame) (*DataFrame, error) {
+	if df.NumCols() != other.NumCols() {
+		return nil, fmt.Errorf(
+			"concat: column count mismatch (%d vs %d)",
+			df.NumCols(),
+			other.NumCols(),
+		)
+	}
+
+	for _, col := range other.Cols() {
+		otherCol := Must(other.GetColumn(col))
+		dfCol, err := df.GetColumn(col)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"concat: column %q not found in left dataframe",
+				col,
+			)
+		}
+		if dfCol.Type() != otherCol.Type() {
+			return nil, fmt.Errorf(
+				"concat: column %q type mismatch (%v vs %v)",
+				col,
+				dfCol.Type(),
+				otherCol.Type(),
+			)
+		}
+	}
+
+	result := make([]Column, len(df.columns))
+	for i, col := range df.columns {
+		otherCol := Must(other.GetColumn(col.Name()))
+		result[i] = col.(internalColumn).concat(otherCol)
+	}
+
+	return New(result...)
+}
+
+// Select returns a new DataFrame with only the given columns, in that order.
+func (df *DataFrame) Select(names ...string) (*DataFrame, error) {
+	cols := make([]Column, 0, len(names))
+
+	for _, name := range names {
+		col, err := df.GetColumn(name)
+		if err != nil {
+			return nil, fmt.Errorf("select: column %q not found", name)
+		}
+		cols = append(cols, col)
+	}
+
+	return New(cols...)
+}
+
+// Head returns a new DataFrame with the first size rows.
+// If size is larger than the row count, it returns all rows.
+func (df *DataFrame) Head(size int) (*DataFrame, error) {
+	if size > df.nRows {
+		size = df.nRows
+	}
+
+	indices := make([]int, size)
+	for i := range size {
+		indices[i] = i
+	}
+
+	return df.reorder(indices)
+}
+
+// Row returns a new DataFrame with only the row at index.
+// It returns an error if index is out of bounds.
+func (df *DataFrame) Row(index int) (*DataFrame, error) {
+	if index < 0 || index >= df.nRows {
+		return nil, fmt.Errorf("row: index %d out of bounds", index)
+	}
+
+	indices := []int{index}
+	return df.reorder(indices)
+}
+
+// Slice returns a new DataFrame with the rows from start (included)
+// to end (excluded).
+// It returns an error if the range is invalid.
+func (df *DataFrame) Slice(start, end int) (*DataFrame, error) {
+	if start < 0 || end > df.nRows || start > end {
+		return nil, fmt.Errorf("slice: invalid range [%d:%d]", start, end)
+	}
+
+	indices := make([]int, end-start)
+	for i := range indices {
+		indices[i] = start + i
+	}
+
+	return df.reorder(indices)
+}
+
+// Rename returns a new DataFrame with the column name renamed to newName.
+// The original DataFrame does not change.
+// It returns an error if name does not exist or newName is already used.
+func (df *DataFrame) Rename(name, newName string) (*DataFrame, error) {
+	idx, ok := df.index[name]
+	if !ok {
+		return nil, fmt.Errorf("rename: column %q not found", name)
+	}
+	if _, exists := df.index[newName]; exists {
+		return nil, fmt.Errorf("rename: column %q already exists", newName)
+	}
+
+	cols := make([]Column, len(df.columns))
+	copy(cols, df.columns)
+	cols[idx] = withName(cols[idx], newName)
+
+	return New(cols...)
+}
+
+// DropNulls returns a new DataFrame without the rows that contain a null.
+func (df *DataFrame) DropNulls() (*DataFrame, error) {
+	targets := df.Cols()
+
+	mask := bitmap.Full(df.nRows)
+
+	for _, name := range targets {
+		col := Must(df.GetColumn(name))
+		mask = mask.And(col.(internalColumn).validMask())
+	}
+
+	result := make([]Column, 0, len(df.columns))
+	for _, col := range df.columns {
+		result = append(result, col.(internalColumn).slice(mask))
+	}
+
+	return New(result...)
+}
+
+func (df *DataFrame) sliceByMask(mask bitmap.Bitmap) (*DataFrame, error) {
+	cols := make([]Column, 0, len(df.columns))
+
+	for _, col := range df.columns {
+		internal, ok := col.(internalColumn)
+		if !ok {
+			return nil, fmt.Errorf("column %q is not sliceable", col.Name())
+		}
+
+		cols = append(cols, internal.slice(mask))
+	}
+
+	return New(cols...)
+}
