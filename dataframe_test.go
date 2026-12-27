@@ -1,7 +1,9 @@
 package gframe_test
 
 import (
+	"math"
 	"testing"
+	"time"
 
 	"github.com/julien-antigny/gframe"
 
@@ -606,6 +608,173 @@ func (suite *dataframeSuite) Test_Concat_WithEmptyDataFrame() {
 		[]int64{1, 2},
 		gframe.Must(res.GetColumn("a")).(*gframe.Int64Column).Data(),
 	)
+}
+
+func (suite *dataframeSuite) mustNew(cols ...gframe.Column) *gframe.DataFrame {
+	df, err := gframe.New(cols...)
+	suite.Require().NoError(err)
+
+	return df
+}
+
+func (suite *dataframeSuite) Test_Equal_SameContent() {
+	a := suite.mustNew(
+		gframe.StringCol("name", []string{"alice", "bob"}),
+		gframe.Int64Col("age", []int64{30, 40}),
+		gframe.BoolCol("active", []bool{true, false}),
+	)
+	b := suite.mustNew(
+		gframe.StringCol("name", []string{"alice", "bob"}),
+		gframe.Int64Col("age", []int64{30, 40}),
+		gframe.BoolCol("active", []bool{true, false}),
+	)
+
+	suite.True(a.Equal(b))
+	suite.True(b.Equal(a))
+	suite.True(a.Equal(a))
+}
+
+func (suite *dataframeSuite) Test_Equal_Empty() {
+	suite.True(suite.mustNew().Equal(suite.mustNew()))
+}
+
+func (suite *dataframeSuite) Test_Equal_Nil() {
+	var nilDF *gframe.DataFrame
+	df := suite.mustNew(gframe.Int64Col("a", []int64{1}))
+
+	suite.True(nilDF.Equal(nil))
+	suite.False(nilDF.Equal(df))
+	suite.False(df.Equal(nil))
+}
+
+func (suite *dataframeSuite) Test_Equal_DifferentRowCount() {
+	a := suite.mustNew(gframe.Int64Col("a", []int64{1, 2}))
+	b := suite.mustNew(gframe.Int64Col("a", []int64{1, 2, 3}))
+
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_DifferentColumnCount() {
+	a := suite.mustNew(gframe.Int64Col("a", []int64{1}))
+	b := suite.mustNew(
+		gframe.Int64Col("a", []int64{1}),
+		gframe.Int64Col("b", []int64{1}),
+	)
+
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_DifferentColumnName() {
+	a := suite.mustNew(gframe.Int64Col("a", []int64{1}))
+	b := suite.mustNew(gframe.Int64Col("b", []int64{1}))
+
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_DifferentColumnOrder() {
+	a := suite.mustNew(
+		gframe.Int64Col("a", []int64{1}),
+		gframe.Int64Col("b", []int64{2}),
+	)
+	b := suite.mustNew(
+		gframe.Int64Col("b", []int64{2}),
+		gframe.Int64Col("a", []int64{1}),
+	)
+
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_DifferentRowOrder() {
+	a := suite.mustNew(gframe.Int64Col("a", []int64{1, 2}))
+	b := suite.mustNew(gframe.Int64Col("a", []int64{2, 1}))
+
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_DifferentType() {
+	a := suite.mustNew(gframe.Int64Col("a", []int64{1}))
+	b := suite.mustNew(gframe.Float64Col("a", []float64{1}))
+
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_DifferentValue() {
+	a := suite.mustNew(gframe.StringCol("a", []string{"x", "y"}))
+	b := suite.mustNew(gframe.StringCol("a", []string{"x", "z"}))
+
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_Nulls() {
+	// The values stored under a null (1 and 2) are ignored.
+	a := suite.mustNew(gframe.Must(gframe.Int64ColNullable(
+		"a", []int64{1, 5}, []bool{false, true},
+	)))
+	b := suite.mustNew(gframe.Must(gframe.Int64ColNullable(
+		"a", []int64{2, 5}, []bool{false, true},
+	)))
+	suite.True(a.Equal(b))
+
+	// A null is not equal to a value, even to the zero value.
+	c := suite.mustNew(gframe.Int64Col("a", []int64{0, 5}))
+	suite.False(a.Equal(c))
+	suite.False(c.Equal(a))
+}
+
+func (suite *dataframeSuite) Test_Equal_NullableWithoutNulls() {
+	a := suite.mustNew(gframe.Must(gframe.Int64ColNullable(
+		"a", []int64{1, 2}, []bool{true, true},
+	)))
+	b := suite.mustNew(gframe.Int64Col("a", []int64{1, 2}))
+
+	suite.True(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_NaN() {
+	nan := math.NaN()
+
+	a := suite.mustNew(
+		gframe.Float64Col("f64", []float64{1.5, nan}),
+		gframe.Float32Col("f32", []float32{float32(nan), 2}),
+	)
+	suite.True(a.Equal(a))
+
+	b := suite.mustNew(
+		gframe.Float64Col("f64", []float64{1.5, 0}),
+		gframe.Float32Col("f32", []float32{float32(nan), 2}),
+	)
+	suite.False(a.Equal(b))
+}
+
+func (suite *dataframeSuite) Test_Equal_DatesInDifferentTimeZones() {
+	utc := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
+	paris := utc.In(time.FixedZone("CET", 3600))
+
+	a := suite.mustNew(gframe.DateCol("d", []time.Time{utc}))
+	b := suite.mustNew(gframe.DateCol("d", []time.Time{paris}))
+	suite.True(a.Equal(b))
+
+	c := suite.mustNew(gframe.DateCol("d", []time.Time{utc.Add(time.Second)}))
+	suite.False(a.Equal(c))
+}
+
+func (suite *dataframeSuite) Test_Equal_Lists() {
+	a := suite.mustNew(
+		gframe.ListInt64Col("ints", [][]int64{{1, 2}, {}}),
+		gframe.ListFloat64Col("floats", [][]float64{{math.NaN()}, nil}),
+	)
+	// An empty list and a nil list are equal.
+	b := suite.mustNew(
+		gframe.ListInt64Col("ints", [][]int64{{1, 2}, nil}),
+		gframe.ListFloat64Col("floats", [][]float64{{math.NaN()}, {}}),
+	)
+	suite.True(a.Equal(b))
+
+	c := suite.mustNew(
+		gframe.ListInt64Col("ints", [][]int64{{2, 1}, {}}),
+		gframe.ListFloat64Col("floats", [][]float64{{math.NaN()}, nil}),
+	)
+	suite.False(a.Equal(c))
 }
 
 func TestDataFrame(t *testing.T) {

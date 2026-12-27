@@ -3,6 +3,8 @@ package gframe
 
 import (
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/julien-antigny/gframe/internal/bitmap"
 )
@@ -272,4 +274,117 @@ func (df *DataFrame) sliceByMask(mask bitmap.Bitmap) (*DataFrame, error) {
 	}
 
 	return New(cols...)
+}
+
+// Equal reports whether df and other have the same columns, in the same
+// order, with the same names, types and values, row by row.
+//
+// Two nulls are equal, and the value stored under a null is ignored.
+// Two NaN values are equal. Floats are compared exactly, without tolerance.
+// Two dates are equal when they are the same instant, as with time.Time.Equal.
+// Two nil DataFrames are equal.
+func (df *DataFrame) Equal(other *DataFrame) bool {
+	if df == nil || other == nil {
+		return df == other
+	}
+
+	if df.nRows != other.nRows || len(df.columns) != len(other.columns) {
+		return false
+	}
+
+	// Compare the names first: it does not read the data.
+	for i, col := range df.columns {
+		if col.Name() != other.columns[i].Name() {
+			return false
+		}
+	}
+
+	for i, col := range df.columns {
+		if !columnsEqual(col, other.columns[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// columnsEqual reports whether a and b have the same type and the same
+// values, row by row. Both columns must have the same length.
+func columnsEqual(a, b Column) bool {
+	switch ca := a.(type) {
+	case *Int64Column:
+		cb, ok := b.(*Int64Column)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, valueEqual)
+	case *Float64Column:
+		cb, ok := b.(*Float64Column)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, floatEqual)
+	case *Float32Column:
+		cb, ok := b.(*Float32Column)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, floatEqual)
+	case *StringColumn:
+		cb, ok := b.(*StringColumn)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, valueEqual)
+	case *BoolColumn:
+		cb, ok := b.(*BoolColumn)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, valueEqual)
+	case *DateColumn:
+		cb, ok := b.(*DateColumn)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, time.Time.Equal)
+	case *ListInt64Column:
+		cb, ok := b.(*ListInt64Column)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, slices.Equal)
+	case *ListFloat64Column:
+		cb, ok := b.(*ListFloat64Column)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, floatListEqual)
+	case *ListFloat32Column:
+		cb, ok := b.(*ListFloat32Column)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, floatListEqual)
+	case *ListStringColumn:
+		cb, ok := b.(*ListStringColumn)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, slices.Equal)
+	case *ListBoolColumn:
+		cb, ok := b.(*ListBoolColumn)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, slices.Equal)
+	case *ListDateColumn:
+		cb, ok := b.(*ListDateColumn)
+		return ok && typedColEqual(&ca.typedCol, &cb.typedCol, dateListEqual)
+	}
+
+	return false
+}
+
+// typedColEqual compares a and b row by row.
+// A null row is only equal to a null row. eq compares the other rows.
+func typedColEqual[T any](a, b *typedCol[T], eq func(x, y T) bool) bool {
+	for i := range a.data {
+		aNull, bNull := a.IsNull(i), b.IsNull(i)
+		if aNull != bNull {
+			return false
+		}
+		if !aNull && !eq(a.data[i], b.data[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// valueEqual compares x and y with ==.
+func valueEqual[T comparable](x, y T) bool {
+	return x == y
+}
+
+// floatEqual compares x and y with ==, but two NaN values are equal.
+func floatEqual[T float32 | float64](x, y T) bool {
+	return x == y || (x != x && y != y)
+}
+
+// floatListEqual compares two float lists with floatEqual.
+func floatListEqual[T float32 | float64](x, y []T) bool {
+	return slices.EqualFunc(x, y, floatEqual[T])
+}
+
+// dateListEqual compares two date lists with time.Time.Equal.
+func dateListEqual(x, y []time.Time) bool {
+	return slices.EqualFunc(x, y, time.Time.Equal)
 }
