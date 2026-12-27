@@ -22,11 +22,15 @@ type GroupedDataFrame struct {
 // Errors are returned by the first call to Agg.
 func (df *DataFrame) GroupBy(cols ...string) *GroupedDataFrame {
 	if len(cols) == 0 {
-		return &GroupedDataFrame{err: fmt.Errorf("groupby: no columns given")}
+		return &GroupedDataFrame{
+			err: fmt.Errorf("groupby: no columns given"),
+		}
 	}
+
 	if len(cols) == 1 {
 		return df.groupBySingle(cols[0])
 	}
+
 	return df.groupByMulti(cols)
 }
 
@@ -161,12 +165,18 @@ func (df *DataFrame) groupByMulti(cols []string) *GroupedDataFrame {
 	}
 }
 
+// aggUpdateFunc adds row i to the state of group gid.
+type aggUpdateFunc = func(gid, i int)
+
+// aggResultFunc builds the result column from the group states.
+type aggResultFunc = func() (Column, error)
+
 // aggregator is the internal interface for GroupBy aggregations.
 type aggregator interface {
 	// stream binds the aggregation to a DataFrame and group state.
 	stream(
 		df *DataFrame, nGroups int, counts []int,
-	) (upd func(gid, i int), result func() (Column, error), err error)
+	) (upd aggUpdateFunc, result aggResultFunc, err error)
 
 	// sourceColumn returns the input column read by the aggregation,
 	// or "" if none is required.
@@ -180,7 +190,7 @@ type Aggregation[T any] struct {
 	out    string
 	bindFn func(
 		srcCol Column, state []T, counts []int,
-	) (func(gid, i int), func() (Column, error), error)
+	) (aggUpdateFunc, aggResultFunc, error)
 
 	// growFn extends state to nGroups with the aggregation's starting value.
 	// nil means the zero value of T is a valid starting value.
@@ -190,12 +200,12 @@ type Aggregation[T any] struct {
 	// nil means bindFn also works in streaming mode.
 	streamBindFn func(
 		srcCol Column, state []T,
-	) (func(gid, i int), func() (Column, error), error)
+	) (aggUpdateFunc, aggResultFunc, error)
 }
 
 func (a Aggregation[T]) stream(
 	df *DataFrame, nGroups int, counts []int,
-) (func(gid, i int), func() (Column, error), error) {
+) (aggUpdateFunc, aggResultFunc, error) {
 	var srcCol Column
 
 	if a.col != "" {
@@ -222,8 +232,8 @@ func (g *GroupedDataFrame) Agg(aggs ...aggregator) (*DataFrame, error) {
 	}
 
 	G := len(g.keys)
-	upds := make([]func(gid, i int), 0, len(aggs))
-	results := make([]func() (Column, error), len(aggs))
+	upds := make([]aggUpdateFunc, 0, len(aggs))
+	results := make([]aggResultFunc, len(aggs))
 
 	for j, a := range aggs {
 		upd, res, err := a.stream(g.df, G, g.counts)
@@ -331,64 +341,125 @@ func (g *GroupedDataFrame) buildKeyCol(name string) (Column, error) {
 	panic(fmt.Sprintf("groupby: unsupported key column type %T", src))
 }
 
-// SumAgg returns the sum of col as a float64 column.
-func SumAgg(col, out string) Aggregation[float64] {
-	return Aggregation[float64]{
+// numAccum holds the running result of one group
+// for SumAgg, MinAgg and MaxAgg.
+type numAccum struct {
+	i        int64
+	f        float64
+	set      bool // true once the group has a non-null value
+	overflow bool // true when an int64 sum went out of range
+}
+
+// addInt64 adds v to the int64 sum of a and records any overflow.
+func (a *numAccum) addInt64(v int64) {
+	s := a.i + v
+	if (v > 0 && s < a.i) || (v < 0 && s > a.i) {
+		a.overflow = true
+	}
+	a.i = s
+}
+
+// SumAgg returns the sum of col per group. Nulls are skipped.
+// An int64 column gives an int64 column, and Agg returns an error
+// if a sum goes out of the int64 range.
+// A float64 or float32 column gives a float64 column.
+// A group with only nulls gives 0.
+func SumAgg(col, out string) Aggregation[numAccum] {
+	return Aggregation[numAccum]{
 		col: col,
 		out: out,
 		bindFn: func(
-			srcCol Column, state []float64, _ []int,
-		) (func(gid, i int), func() (Column, error), error) {
-			var upd func(gid, i int)
+			srcCol Column, state []numAccum, _ []int,
+		) (aggUpdateFunc, aggResultFunc, error) {
 			switch c := srcCol.(type) {
 			case *Int64Column:
+				var upd aggUpdateFunc
 				if c.hasNulls {
 					upd = func(gid, i int) {
 						if !c.valid.IsSet(i) {
 							return
 						}
-						state[gid] += float64(c.data[i])
+						state[gid].addInt64(c.data[i])
 					}
 				} else {
 					upd = func(gid, i int) {
-						state[gid] += float64(c.data[i])
+						state[gid].addInt64(c.data[i])
 					}
 				}
+
+				return upd, int64SumResult(out, c.name, state), nil
 			case *Float64Column:
+				var upd aggUpdateFunc
 				if c.hasNulls {
 					upd = func(gid, i int) {
 						if !c.valid.IsSet(i) {
 							return
 						}
-						state[gid] += c.data[i]
+						state[gid].f += c.data[i]
 					}
 				} else {
-					upd = func(gid, i int) { state[gid] += c.data[i] }
+					upd = func(gid, i int) { state[gid].f += c.data[i] }
 				}
+
+				return upd, floatSumResult(out, state), nil
 			case *Float32Column:
+				var upd aggUpdateFunc
 				if c.hasNulls {
 					upd = func(gid, i int) {
 						if !c.valid.IsSet(i) {
 							return
 						}
-						state[gid] += float64(c.data[i])
+						state[gid].f += float64(c.data[i])
 					}
 				} else {
 					upd = func(gid, i int) {
-						state[gid] += float64(c.data[i])
+						state[gid].f += float64(c.data[i])
 					}
 				}
+
+				return upd, floatSumResult(out, state), nil
 			case *StringColumn, *BoolColumn, *DateColumn,
 				*ListInt64Column, *ListFloat64Column, *ListFloat32Column,
 				*ListStringColumn, *ListBoolColumn, *ListDateColumn:
-				return nil, nil, fmt.Errorf(
-					"sum: unsupported type for %q", srcCol.Name(),
+			}
+
+			return nil, nil, fmt.Errorf(
+				"sum: unsupported type for %q", srcCol.Name(),
+			)
+		},
+	}
+}
+
+// int64SumResult returns the function that builds the int64 result
+// of SumAgg. It fails if a sum went out of the int64 range.
+func int64SumResult(
+	out, col string, state []numAccum,
+) aggResultFunc {
+	return func() (Column, error) {
+		data := make([]int64, len(state))
+		for g, a := range state {
+			if a.overflow {
+				return nil, fmt.Errorf(
+					"sum: int64 overflow in column %q", col,
 				)
 			}
-			return upd, func() (Column, error) {
-				return Float64Col(out, state), nil
-			}, nil
-		},
+			data[g] = a.i
+		}
+
+		return Int64Col(out, data), nil
+	}
+}
+
+// floatSumResult returns the function that builds the float64 result
+// of SumAgg.
+func floatSumResult(out string, state []numAccum) aggResultFunc {
+	return func() (Column, error) {
+		data := make([]float64, len(state))
+		for g, a := range state {
+			data[g] = a.f
+		}
+
+		return Float64Col(out, data), nil
 	}
 }
 
@@ -406,8 +477,8 @@ func MeanAgg(col, out string) Aggregation[meanAccum] {
 		out: out,
 		bindFn: func(
 			srcCol Column, state []meanAccum, _ []int,
-		) (func(gid, i int), func() (Column, error), error) {
-			var upd func(gid, i int)
+		) (aggUpdateFunc, aggResultFunc, error) {
+			var upd aggUpdateFunc
 			switch c := srcCol.(type) {
 			case *Int64Column:
 				if c.hasNulls {
@@ -479,11 +550,11 @@ func MeanAgg(col, out string) Aggregation[meanAccum] {
 }
 
 // minUpd returns the function that updates the minimum for each row.
-// Every slot of state must already hold +Inf or a current minimum.
+// Nulls and NaN values are skipped.
 // Eager and streaming modes both use it.
 func minUpd(
-	srcCol Column, state []float64,
-) (func(gid, i int), error) {
+	srcCol Column, state []numAccum,
+) (aggUpdateFunc, error) {
 	switch c := srcCol.(type) {
 	case *Int64Column:
 		if c.hasNulls {
@@ -491,14 +562,17 @@ func minUpd(
 				if !c.valid.IsSet(i) {
 					return
 				}
-				if v := float64(c.data[i]); v < state[gid] {
-					state[gid] = v
+				a := &state[gid]
+				if v := c.data[i]; !a.set || v < a.i {
+					a.i, a.set = v, true
 				}
 			}, nil
 		}
+
 		return func(gid, i int) {
-			if v := float64(c.data[i]); v < state[gid] {
-				state[gid] = v
+			a := &state[gid]
+			if v := c.data[i]; !a.set || v < a.i {
+				a.i, a.set = v, true
 			}
 		}, nil
 	case *Float64Column:
@@ -507,14 +581,19 @@ func minUpd(
 				if !c.valid.IsSet(i) {
 					return
 				}
-				if c.data[i] < state[gid] {
-					state[gid] = c.data[i]
+				a := &state[gid]
+				v := c.data[i]
+				if !math.IsNaN(v) && (!a.set || v < a.f) {
+					a.f, a.set = v, true
 				}
 			}, nil
 		}
+
 		return func(gid, i int) {
-			if c.data[i] < state[gid] {
-				state[gid] = c.data[i]
+			a := &state[gid]
+			v := c.data[i]
+			if !math.IsNaN(v) && (!a.set || v < a.f) {
+				a.f, a.set = v, true
 			}
 		}, nil
 	case *Float32Column:
@@ -523,71 +602,34 @@ func minUpd(
 				if !c.valid.IsSet(i) {
 					return
 				}
-				if v := float64(c.data[i]); v < state[gid] {
-					state[gid] = v
+				a := &state[gid]
+				v := float64(c.data[i])
+				if !math.IsNaN(v) && (!a.set || v < a.f) {
+					a.f, a.set = v, true
 				}
 			}, nil
 		}
+
 		return func(gid, i int) {
-			if v := float64(c.data[i]); v < state[gid] {
-				state[gid] = v
+			a := &state[gid]
+			v := float64(c.data[i])
+			if !math.IsNaN(v) && (!a.set || v < a.f) {
+				a.f, a.set = v, true
 			}
 		}, nil
 	case *StringColumn, *BoolColumn, *DateColumn,
 		*ListInt64Column, *ListFloat64Column, *ListFloat32Column,
 		*ListStringColumn, *ListBoolColumn, *ListDateColumn:
-		return nil, fmt.Errorf("min: unsupported type for %q", srcCol.Name())
 	}
-	return nil, fmt.Errorf("min: unsupported type for %q", srcCol.Name())
-}
 
-// MinAgg returns the minimum value of col as a float64 column. Nulls are skipped.
-func MinAgg(col, out string) Aggregation[float64] {
-	result := func(state []float64) func() (Column, error) {
-		return func() (Column, error) { return Float64Col(out, state), nil }
-	}
-	return Aggregation[float64]{
-		col: col,
-		out: out,
-		bindFn: func(
-			srcCol Column, state []float64, _ []int,
-		) (func(gid, i int), func() (Column, error), error) {
-			for i := range state {
-				state[i] = math.Inf(1)
-			}
-			upd, err := minUpd(srcCol, state)
-			if err != nil {
-				return nil, nil, err
-			}
-			return upd, result(state), nil
-		},
-		// New groups start at +Inf. Existing groups keep the minimum
-		// found in earlier chunks.
-		growFn: func(state []float64, nGroups int) []float64 {
-			old := len(state)
-			state = defaultGrow(state, nGroups)
-			for i := old; i < len(state); i++ {
-				state[i] = math.Inf(1)
-			}
-			return state
-		},
-		streamBindFn: func(
-			srcCol Column, state []float64,
-		) (func(gid, i int), func() (Column, error), error) {
-			upd, err := minUpd(srcCol, state)
-			if err != nil {
-				return nil, nil, err
-			}
-			return upd, result(state), nil
-		},
-	}
+	return nil, fmt.Errorf("min: unsupported type for %q", srcCol.Name())
 }
 
 // maxUpd returns the function that updates the maximum for each row.
 // It works like minUpd.
 func maxUpd(
-	srcCol Column, state []float64,
-) (func(gid, i int), error) {
+	srcCol Column, state []numAccum,
+) (aggUpdateFunc, error) {
 	switch c := srcCol.(type) {
 	case *Int64Column:
 		if c.hasNulls {
@@ -595,14 +637,17 @@ func maxUpd(
 				if !c.valid.IsSet(i) {
 					return
 				}
-				if v := float64(c.data[i]); v > state[gid] {
-					state[gid] = v
+				a := &state[gid]
+				if v := c.data[i]; !a.set || v > a.i {
+					a.i, a.set = v, true
 				}
 			}, nil
 		}
+
 		return func(gid, i int) {
-			if v := float64(c.data[i]); v > state[gid] {
-				state[gid] = v
+			a := &state[gid]
+			if v := c.data[i]; !a.set || v > a.i {
+				a.i, a.set = v, true
 			}
 		}, nil
 	case *Float64Column:
@@ -611,14 +656,19 @@ func maxUpd(
 				if !c.valid.IsSet(i) {
 					return
 				}
-				if c.data[i] > state[gid] {
-					state[gid] = c.data[i]
+				a := &state[gid]
+				v := c.data[i]
+				if !math.IsNaN(v) && (!a.set || v > a.f) {
+					a.f, a.set = v, true
 				}
 			}, nil
 		}
+
 		return func(gid, i int) {
-			if c.data[i] > state[gid] {
-				state[gid] = c.data[i]
+			a := &state[gid]
+			v := c.data[i]
+			if !math.IsNaN(v) && (!a.set || v > a.f) {
+				a.f, a.set = v, true
 			}
 		}, nil
 	case *Float32Column:
@@ -627,60 +677,103 @@ func maxUpd(
 				if !c.valid.IsSet(i) {
 					return
 				}
-				if v := float64(c.data[i]); v > state[gid] {
-					state[gid] = v
+				a := &state[gid]
+				v := float64(c.data[i])
+				if !math.IsNaN(v) && (!a.set || v > a.f) {
+					a.f, a.set = v, true
 				}
 			}, nil
 		}
+
 		return func(gid, i int) {
-			if v := float64(c.data[i]); v > state[gid] {
-				state[gid] = v
+			a := &state[gid]
+			v := float64(c.data[i])
+			if !math.IsNaN(v) && (!a.set || v > a.f) {
+				a.f, a.set = v, true
 			}
 		}, nil
 	case *StringColumn, *BoolColumn, *DateColumn,
 		*ListInt64Column, *ListFloat64Column, *ListFloat32Column,
 		*ListStringColumn, *ListBoolColumn, *ListDateColumn:
-		return nil, fmt.Errorf("max: unsupported type for %q", srcCol.Name())
 	}
+
 	return nil, fmt.Errorf("max: unsupported type for %q", srcCol.Name())
 }
 
-// MaxAgg returns the maximum value of col as a float64 column. Nulls are skipped.
-func MaxAgg(col, out string) Aggregation[float64] {
-	result := func(state []float64) func() (Column, error) {
-		return func() (Column, error) { return Float64Col(out, state), nil }
+// minMaxResult returns the function that builds the result of MinAgg
+// or MaxAgg. The result has the type of srcCol.
+// A group with only nulls gives null.
+func minMaxResult(
+	out string, srcCol Column, state []numAccum,
+) aggResultFunc {
+	return func() (Column, error) {
+		valid := make([]bool, len(state))
+		for g, a := range state {
+			valid[g] = a.set
+		}
+
+		switch srcCol.(type) {
+		case *Int64Column:
+			data := make([]int64, len(state))
+			for g, a := range state {
+				data[g] = a.i
+			}
+
+			return Int64ColNullable(out, data, valid)
+		case *Float32Column:
+			data := make([]float32, len(state))
+			for g, a := range state {
+				data[g] = float32(a.f)
+			}
+
+			return Float32ColNullable(out, data, valid)
+		default:
+			data := make([]float64, len(state))
+			for g, a := range state {
+				data[g] = a.f
+			}
+
+			return Float64ColNullable(out, data, valid)
+		}
 	}
-	return Aggregation[float64]{
+}
+
+// MinAgg returns the minimum of col per group. Nulls and NaN are skipped.
+// The result has the type of col: int64, float64 or float32.
+// A group with only nulls gives null.
+func MinAgg(col, out string) Aggregation[numAccum] {
+	return Aggregation[numAccum]{
 		col: col,
 		out: out,
 		bindFn: func(
-			srcCol Column, state []float64, _ []int,
-		) (func(gid, i int), func() (Column, error), error) {
-			for i := range state {
-				state[i] = math.Inf(-1)
+			srcCol Column, state []numAccum, _ []int,
+		) (aggUpdateFunc, aggResultFunc, error) {
+			upd, err := minUpd(srcCol, state)
+			if err != nil {
+				return nil, nil, err
 			}
+
+			return upd, minMaxResult(out, srcCol, state), nil
+		},
+	}
+}
+
+// MaxAgg returns the maximum of col per group. Nulls and NaN are skipped.
+// The result has the type of col: int64, float64 or float32.
+// A group with only nulls gives null.
+func MaxAgg(col, out string) Aggregation[numAccum] {
+	return Aggregation[numAccum]{
+		col: col,
+		out: out,
+		bindFn: func(
+			srcCol Column, state []numAccum, _ []int,
+		) (aggUpdateFunc, aggResultFunc, error) {
 			upd, err := maxUpd(srcCol, state)
 			if err != nil {
 				return nil, nil, err
 			}
-			return upd, result(state), nil
-		},
-		growFn: func(state []float64, nGroups int) []float64 {
-			old := len(state)
-			state = defaultGrow(state, nGroups)
-			for i := old; i < len(state); i++ {
-				state[i] = math.Inf(-1)
-			}
-			return state
-		},
-		streamBindFn: func(
-			srcCol Column, state []float64,
-		) (func(gid, i int), func() (Column, error), error) {
-			upd, err := maxUpd(srcCol, state)
-			if err != nil {
-				return nil, nil, err
-			}
-			return upd, result(state), nil
+
+			return upd, minMaxResult(out, srcCol, state), nil
 		},
 	}
 }
@@ -694,7 +787,7 @@ func CountAgg(out string) Aggregation[float64] {
 		out: out,
 		bindFn: func(
 			_ Column, state []float64, counts []int,
-		) (func(gid, i int), func() (Column, error), error) {
+		) (aggUpdateFunc, aggResultFunc, error) {
 			for g, c := range counts {
 				state[g] = float64(c)
 			}
@@ -704,7 +797,7 @@ func CountAgg(out string) Aggregation[float64] {
 		},
 		streamBindFn: func(
 			_ Column, state []float64,
-		) (func(gid, i int), func() (Column, error), error) {
+		) (aggUpdateFunc, aggResultFunc, error) {
 			upd := func(gid, i int) { state[gid]++ }
 			return upd, func() (Column, error) {
 				return Float64Col(out, state), nil
@@ -721,14 +814,14 @@ func MinDateAgg(col, out string) Aggregation[time.Time] {
 		out: out,
 		bindFn: func(
 			srcCol Column, state []time.Time, _ []int,
-		) (func(gid, i int), func() (Column, error), error) {
+		) (aggUpdateFunc, aggResultFunc, error) {
 			c, ok := srcCol.(*DateColumn)
 			if !ok {
 				return nil, nil, fmt.Errorf(
 					"min_date: expected DateColumn, got %T", srcCol,
 				)
 			}
-			var upd func(gid, i int)
+			var upd aggUpdateFunc
 			if c.hasNulls {
 				upd = func(gid, i int) {
 					if !c.valid.IsSet(i) {
@@ -764,7 +857,7 @@ func MinDateAgg(col, out string) Aggregation[time.Time] {
 // Eager and streaming modes both use it.
 func nUniqueUpd(
 	srcCol Column, state []map[string]struct{},
-) (func(gid, i int), error) {
+) (aggUpdateFunc, error) {
 	switch c := srcCol.(type) {
 	case *StringColumn:
 		if c.hasNulls {
@@ -807,7 +900,7 @@ func nUniqueUpd(
 // The result is a float64 column, like CountAgg.
 // It supports string and int64 columns.
 func NUniqueAgg(col, out string) Aggregation[map[string]struct{}] {
-	result := func(state []map[string]struct{}) func() (Column, error) {
+	result := func(state []map[string]struct{}) aggResultFunc {
 		return func() (Column, error) {
 			data := make([]float64, len(state))
 			for i, m := range state {
@@ -821,7 +914,7 @@ func NUniqueAgg(col, out string) Aggregation[map[string]struct{}] {
 		out: out,
 		bindFn: func(
 			srcCol Column, state []map[string]struct{}, counts []int,
-		) (func(gid, i int), func() (Column, error), error) {
+		) (aggUpdateFunc, aggResultFunc, error) {
 			// Create one map per group, sized by the group's row count.
 			for g, c := range counts {
 				state[g] = make(map[string]struct{}, c)
@@ -846,7 +939,7 @@ func NUniqueAgg(col, out string) Aggregation[map[string]struct{}] {
 		},
 		streamBindFn: func(
 			srcCol Column, state []map[string]struct{},
-		) (func(gid, i int), func() (Column, error), error) {
+		) (aggUpdateFunc, aggResultFunc, error) {
 			upd, err := nUniqueUpd(srcCol, state)
 			if err != nil {
 				return nil, nil, err
@@ -864,14 +957,14 @@ func MaxDateAgg(col, out string) Aggregation[time.Time] {
 		out: out,
 		bindFn: func(
 			srcCol Column, state []time.Time, _ []int,
-		) (func(gid, i int), func() (Column, error), error) {
+		) (aggUpdateFunc, aggResultFunc, error) {
 			c, ok := srcCol.(*DateColumn)
 			if !ok {
 				return nil, nil, fmt.Errorf(
 					"max_date: expected DateColumn, got %T", srcCol,
 				)
 			}
-			var upd func(gid, i int)
+			var upd aggUpdateFunc
 			if c.hasNulls {
 				upd = func(gid, i int) {
 					if !c.valid.IsSet(i) {

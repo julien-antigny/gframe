@@ -6,7 +6,7 @@ import "fmt"
 type streamAggregator interface {
 	// bindChunk extends the state to nGroups and returns the function
 	// that updates it for each row of chunk.
-	bindChunk(chunk *DataFrame, nGroups int) (func(gid, i int), error)
+	bindChunk(chunk *DataFrame, nGroups int) (aggUpdateFunc, error)
 	// finish returns the result column.
 	finish() (Column, error)
 }
@@ -32,12 +32,12 @@ func defaultGrow[T any](state []T, nGroups int) []T {
 type streamAgg[T any] struct {
 	spec   Aggregation[T]
 	state  []T
-	result func() (Column, error)
+	result aggResultFunc
 }
 
 func (s *streamAgg[T]) bindChunk(
 	chunk *DataFrame, nGroups int,
-) (func(gid, i int), error) {
+) (aggUpdateFunc, error) {
 	grow := s.spec.growFn
 	if grow == nil {
 		grow = defaultGrow[T]
@@ -58,7 +58,7 @@ func (s *streamAgg[T]) bindChunk(
 		bindFn := s.spec.bindFn
 		bind = func(
 			srcCol Column, state []T,
-		) (func(gid, i int), func() (Column, error), error) {
+		) (aggUpdateFunc, aggResultFunc, error) {
 			return bindFn(srcCol, state, nil)
 		}
 	}

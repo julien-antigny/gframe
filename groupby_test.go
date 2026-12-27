@@ -1,6 +1,7 @@
 package gframe
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -82,7 +83,7 @@ func (s *groupbySuite) TestGroupByAgg() {
 		s.Run("int", func() {
 			res, err := df.GroupBy("cat").Agg(SumAgg("int", "total"))
 			s.Require().NoError(err)
-			s.InDeltaSlice([]float64{15, 20}, s.float64s(res, "total"), 1e-9)
+			s.Equal([]int64{15, 20}, s.int64s(res, "total"))
 		})
 		s.Run("wrong type errors", func() {
 			_, err := df.GroupBy("cat").Agg(SumAgg("string", "total"))
@@ -227,8 +228,76 @@ func (s *groupbySuite) TestGroupByAgg() {
 			MaxAgg("v", "max"),
 		)
 		s.Require().NoError(err)
-		s.InDeltaSlice([]float64{1.0, 2.0}, s.float64s(res, "min"), 1e-9)
-		s.InDeltaSlice([]float64{3.0, 2.0}, s.float64s(res, "max"), 1e-9)
+		s.InDeltaSlice([]float32{1.0, 2.0}, s.float32s(res, "min"), 1e-9)
+		s.InDeltaSlice([]float32{3.0, 2.0}, s.float32s(res, "max"), 1e-9)
+	})
+
+	s.Run("sum agg, int64 overflow errors", func() {
+		df := s.mustDF(
+			StringCol("cat", []string{"a", "a", "b", "b"}),
+			Int64Col("v", []int64{math.MaxInt64, 1, math.MinInt64, -1}),
+		)
+
+		_, err := df.GroupBy("cat").Agg(SumAgg("v", "total"))
+		s.Require().EqualError(err, `sum: int64 overflow in column "v"`)
+	})
+
+	s.Run("min and max agg, int64 keeps its type", func() {
+		df := s.mustDF(
+			StringCol("cat", []string{"a", "a", "b"}),
+			Int64Col("v", []int64{7, -2, 4}),
+		)
+
+		res, err := df.GroupBy("cat").Agg(
+			MinAgg("v", "min"),
+			MaxAgg("v", "max"),
+		)
+		s.Require().NoError(err)
+		s.Equal([]int64{-2, 4}, s.int64s(res, "min"))
+		s.Equal([]int64{7, 4}, s.int64s(res, "max"))
+	})
+
+	s.Run("min and max agg, group with only nulls gives null", func() {
+		df := s.mustDF(
+			StringCol("cat", []string{"a", "b", "b"}),
+			Must(
+				Int64ColNullable("v",
+					[]int64{1, 0, 0},
+					[]bool{true, false, false},
+				),
+			),
+		)
+
+		res, err := df.GroupBy("cat").Agg(
+			MinAgg("v", "min"),
+			MaxAgg("v", "max"),
+		)
+		s.Require().NoError(err)
+		for _, name := range []string{"min", "max"} {
+			c := Must(res.GetColumn(name)).(*Int64Column)
+			s.False(c.IsNull(0), name)
+			s.Equal(int64(1), c.Data()[0], name)
+			s.True(c.IsNull(1), name)
+		}
+	})
+
+	s.Run("min and max agg, NaN is skipped", func() {
+		df := s.mustDF(
+			StringCol("cat", []string{"a", "a", "b"}),
+			Float64Col("v", []float64{math.NaN(), 2.0, math.NaN()}),
+		)
+
+		res, err := df.GroupBy("cat").Agg(
+			MinAgg("v", "min"),
+			MaxAgg("v", "max"),
+		)
+		s.Require().NoError(err)
+		for _, name := range []string{"min", "max"} {
+			c := Must(res.GetColumn(name)).(*Float64Column)
+			s.False(c.IsNull(0), name)
+			s.InDelta(2.0, c.Data()[0], 1e-9, name)
+			s.True(c.IsNull(1), name)
+		}
 	})
 
 	s.Run("min and max agg, list column errors", func() {

@@ -191,7 +191,7 @@ func (g *streamGroupBy) foldChunk(chunk *DataFrame) error {
 		groupID[i] = gid
 	}
 
-	upds := make([]func(gid, i int), len(g.aggs))
+	upds := make([]aggUpdateFunc, len(g.aggs))
 	for j, a := range g.aggs {
 		upd, err := a.bindChunk(chunk, g.nGroups)
 		if err != nil {
