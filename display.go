@@ -75,7 +75,7 @@ func (df *DataFrame) String() string {
 
 // formatCol returns each row of the column name as a string.
 // Floats have 2 decimal places. Dates use their default format.
-// Nulls are shown as the zero value of the type.
+// Nulls are shown as "null".
 func formatCol(df *DataFrame, name string) []string {
 	col := Must(df.GetColumn(name))
 
@@ -138,6 +138,12 @@ func formatCol(df *DataFrame, name string) []string {
 	case *ListDateColumn:
 		for i, v := range c.data {
 			out[i] = fmt.Sprintf("%v", v)
+		}
+	}
+
+	for i := range out {
+		if col.IsNull(i) {
+			out[i] = "null"
 		}
 	}
 

@@ -38,6 +38,7 @@ type Column interface {
 	Name() string
 	Type() DType
 	Len() int
+	IsNull(i int) bool
 	column() // seals Column to this package, for go-check-sumtype
 }
 
