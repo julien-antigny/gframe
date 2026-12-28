@@ -51,7 +51,7 @@ type CompareExpr struct {
 	value any
 }
 
-func (c ColExpr) Equal(value any) Expr {
+func (c ColExpr) Eq(value any) Expr {
 	return CompareExpr{col: c.name, op: OpEq, value: value}
 }
 

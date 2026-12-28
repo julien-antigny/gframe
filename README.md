@@ -65,7 +65,7 @@ Output:
 ### Classic
 
 ```go
-paid, err := df.Filter(gframe.Col("status").Equal("paid"))
+paid, err := df.Filter(gframe.Col("status").Eq("paid"))
 if err != nil {
     return err
 }
@@ -77,7 +77,7 @@ top, err := paid.Sort("amount", false) // descending
 
 ```go
 top, err := df.Pipe().
-    Filter(gframe.Col("status").Equal("paid")).
+    Filter(gframe.Col("status").Eq("paid")).
     Sort("amount", false).
     Head(10).
     Result()

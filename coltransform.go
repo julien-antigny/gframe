@@ -476,9 +476,9 @@ func Cast[To int64 | float64](col Column, name string) (Column, error) {
 	}
 }
 
-// Equal returns a BoolColumn where result[i] = a[i] == b[i].
+// Eq returns a BoolColumn where result[i] = a[i] == b[i].
 // If either value is null, the result is null.
-func Equal(a, b Column, name string) (Column, error) {
+func Eq(a, b Column, name string) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("equal: %w", err)
 	}

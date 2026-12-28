@@ -45,7 +45,7 @@ The examples use a table of orders with the columns `order_id` (int64),
 Every `DataFrame` method returns a new `*DataFrame`. The original never changes.
 
 ```go
-filtered, err := df.Filter(gframe.Col("status").Equal("paid"))
+filtered, err := df.Filter(gframe.Col("status").Eq("paid"))
 // df is unchanged; filtered is a distinct DataFrame
 renamed, err  := df.Rename("customer_id", "cid")
 // df still has "customer_id"; renamed has "cid"
@@ -229,7 +229,7 @@ Unexported fields are ignored. An empty slice returns an empty `*DataFrame`.
 
 ```go
 // Equality and numeric comparisons (Gt, Lt on numeric and date columns)
-paid, err := df.Filter(gframe.Col("status").Equal("paid"))
+paid, err := df.Filter(gframe.Col("status").Eq("paid"))
 big,  err := df.Filter(gframe.Col("amount").Gt(10.0))
 
 // String predicates
@@ -243,17 +243,17 @@ active, err := df.Filter(gframe.Col("status").In("paid", "shipped"))
 // Logical operators: And, Or, Not
 result, err := df.Filter(
     gframe.And(
-        gframe.Col("status").Equal("paid"),
+        gframe.Col("status").Eq("paid"),
         gframe.Col("amount").Gt(10.0),
     ),
 )
 result, err = df.Filter(
     gframe.Or(
-        gframe.Col("status").Equal("paid"),
-        gframe.Col("status").Equal("shipped"),
+        gframe.Col("status").Eq("paid"),
+        gframe.Col("status").Eq("shipped"),
     ),
 )
-result, err = df.Filter(gframe.Not(gframe.Col("status").Equal("cancelled")))
+result, err = df.Filter(gframe.Not(gframe.Col("status").Eq("cancelled")))
 ```
 
 > **Note:** `Gt` and `Lt` are not supported on string columns and return an error.
@@ -435,7 +435,7 @@ Comparisons between two columns. They return a `BoolColumn`. If either value is
 null, the result is null.
 
 ```go
-eq,  err := gframe.Equal(a, b, "is_match")
+eq,  err := gframe.Eq(a, b, "is_match")
 gt,  err := gframe.Gt(a, b, "a_gt_b")
 lt,  err := gframe.Lt(a, b, "a_lt_b")
 gte, err := gframe.Gte(a, b, "a_gte_b")
@@ -608,7 +608,7 @@ next steps are skipped and `Result` returns the error.
 
 ```go
 res, err := df.Pipe().
-    Filter(gframe.Col("status").Equal("paid")).
+    Filter(gframe.Col("status").Eq("paid")).
     Sort("amount", false).
     Head(10).
     Result()
@@ -619,7 +619,7 @@ For scripts, combine it with [`Must`](#handle-errors-with-must):
 ```go
 res := gframe.Must(
     df.Pipe().
-        Filter(gframe.Col("status").Equal("paid")).
+        Filter(gframe.Col("status").Eq("paid")).
         Result(),
 )
 ```
@@ -648,7 +648,7 @@ res, err := df.Pipe().
 
 ```go
 res, err := df.Pipe().
-    Filter(gframe.Col("status").Equal("paid")).
+    Filter(gframe.Col("status").Eq("paid")).
     AddColumn(gframe.ApplyCol("amount", "amount_with_tax", func(amount float64) (float64, error) {
         return amount * 1.2, nil
     })).

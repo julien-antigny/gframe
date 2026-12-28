@@ -46,7 +46,7 @@ func (s *pipelineSuite) TestFilterThenSelect() {
 	)
 
 	res, err := df.Pipe().
-		Filter(gframe.Col("status").Equal("paid")).
+		Filter(gframe.Col("status").Eq("paid")).
 		Select("id").
 		Result()
 	s.Require().NoError(err)
@@ -117,7 +117,7 @@ func (s *pipelineSuite) TestErrorShortCircuits() {
 	df := s.mustDF(gframe.Int64Col("id", []int64{1, 2, 3}))
 
 	_, err := df.Pipe().
-		Filter(gframe.Col("missing").Equal(int64(1))). // fails here
+		Filter(gframe.Col("missing").Eq(int64(1))). // fails here
 		Select("id").
 		Sort("id", true).
 		AddColumn(gframe.ApplyCol("id", "x", func(v int64) (int64, error) {

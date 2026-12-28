@@ -332,7 +332,7 @@ func (s *coltransformSuite) Test_Equal() {
 		),
 	)
 
-	res, err := gframe.Equal(a, b, "eq")
+	res, err := gframe.Eq(a, b, "eq")
 	s.Require().NoError(err)
 	col := res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -340,14 +340,14 @@ func (s *coltransformSuite) Test_Equal() {
 	s.True(col.Data()[2])
 
 	// nil propagation
-	res, err = gframe.Equal(a, null, "eq")
+	res, err = gframe.Eq(a, null, "eq")
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.True(col.IsNull(0))
 	s.False(col.IsNull(1))
 
 	// type mismatch
-	_, err = gframe.Equal(
+	_, err = gframe.Eq(
 		a, gframe.Float64Col("f", []float64{1.0, 2.0, 3.0}), "eq",
 	)
 	s.Require().Error(err)
@@ -355,7 +355,7 @@ func (s *coltransformSuite) Test_Equal() {
 	// float32
 	fa := gframe.Float32Col("fa", []float32{1, 2, 3})
 	fb := gframe.Float32Col("fb", []float32{1, 0, 3})
-	res, err = gframe.Equal(fa, fb, "eq")
+	res, err = gframe.Eq(fa, fb, "eq")
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -517,7 +517,7 @@ func (s *coltransformSuite) Test_ListColumn_UnsupportedEverywhere() {
 	_, err = gframe.Cast[float64](la, "a")
 	s.Require().Error(err)
 
-	_, err = gframe.Equal(la, lb, "eq")
+	_, err = gframe.Eq(la, lb, "eq")
 	s.Require().Error(err)
 
 	_, err = gframe.Gt(la, lb, "gt")

@@ -115,7 +115,7 @@ func BenchmarkTotalPerCustomer(b *testing.B) {
 			}
 
 			return df.Pipe().
-				Filter(gframe.Col("status").Equal("paid")).
+				Filter(gframe.Col("status").Eq("paid")).
 				GroupByAgg(
 					[]string{"customer"}, gframe.SumAgg("amount", "total"),
 				).
