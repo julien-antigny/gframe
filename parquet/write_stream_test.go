@@ -23,7 +23,7 @@ func rowGroupCount(t *testing.T, path string) int {
 	t.Helper()
 	f, err := os.Open(path)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	stat, err := f.Stat()
 	require.NoError(t, err)

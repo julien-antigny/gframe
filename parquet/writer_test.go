@@ -37,7 +37,7 @@ func (suite *writerSuite) TestWrite_RoundTrip_AllTypesWithNulls() {
 		[]time.Time{
 			time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 			time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
-			time.Time{},
+			{},
 		},
 		[]bool{true, true, false},
 	))

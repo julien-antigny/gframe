@@ -55,7 +55,7 @@ func Optimize(plan LogicalPlan) (LogicalPlan, error) {
 
 		if isLiteralFalse(predicateOptimized) {
 			if scan, ok := input.(ScanPlan); ok {
-				return EmptyPlan{Source: scan.Source}, nil
+				return EmptyPlan(scan), nil
 			}
 		}
 
