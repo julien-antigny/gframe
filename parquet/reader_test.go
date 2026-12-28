@@ -196,7 +196,7 @@ func (suite *readerSuite) TestReadFrom_LimitZero() {
 	df, err := ReadFrom(r, size, 0)
 	suite.Require().NoError(err)
 	suite.Equal(0, df.NumRows())
-	suite.Equal([]string{"name", "count", "score", "flag"}, df.Cols())
+	suite.Equal([]string{"name", "count", "score", "flag"}, df.Columns())
 }
 
 func (suite *readerSuite) TestReadFrom_EmptyFile() {
@@ -210,7 +210,7 @@ func (suite *readerSuite) TestReadFrom_EmptyFile() {
 	df, err := ReadFrom(bytes.NewReader(b), int64(len(b)), 100)
 	suite.Require().NoError(err)
 	suite.Equal(0, df.NumRows())
-	suite.Equal([]string{"name", "count", "score", "flag"}, df.Cols())
+	suite.Equal([]string{"name", "count", "score", "flag"}, df.Columns())
 }
 
 func (suite *readerSuite) TestReadFrom_LimitExceedsRows() {

@@ -352,7 +352,7 @@ func (s *groupbySuite) TestGroupByAgg() {
 		)
 		s.Require().NoError(err)
 		s.Equal(2, res.NumRows())
-		s.Equal(4, res.NumCols()) // cat + n + total + avg
+		s.Equal(4, res.NumColumns()) // cat + n + total + avg
 
 		s.Equal([]float64{3, 2}, s.float64s(res, "n"))
 		s.InDeltaSlice([]float64{9, 6}, s.float64s(res, "total"), 1e-9)
@@ -439,7 +439,7 @@ func (s *groupbySuite) TestGroupByAgg() {
 		)
 		s.Require().NoError(err)
 		s.Equal(3, res.NumRows())
-		s.Equal(4, res.NumCols()) // cat + id + n + total
+		s.Equal(4, res.NumColumns()) // cat + id + n + total
 
 		// insertion order: (a,1), (a,2), (b,1)
 		s.Equal([]string{"a", "a", "b"}, s.strings(res, "cat"))

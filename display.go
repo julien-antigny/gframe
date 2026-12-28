@@ -16,7 +16,7 @@ import (
 func (df *DataFrame) String() string {
 	newDf := Must(df.Head(10))
 
-	cols := newDf.Cols()
+	cols := newDf.Columns()
 	if len(cols) == 0 {
 		return "(empty dataframe)"
 	}

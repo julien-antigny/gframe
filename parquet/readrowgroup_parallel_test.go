@@ -65,7 +65,7 @@ func colName(g int, kind string) string {
 }
 
 func (suite *readRowGroupParallelSuite) assertMatches(want, got *gframe.DataFrame) {
-	suite.ElementsMatch(want.Cols(), got.Cols())
+	suite.ElementsMatch(want.Columns(), got.Columns())
 
 	for g := range fixtureGroups {
 		suite.Equal(

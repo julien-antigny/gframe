@@ -8,7 +8,7 @@ import "fmt"
 func (df *DataFrame) Unique(cols ...string) (*DataFrame, error) {
 	targets := cols
 	if len(targets) == 0 {
-		targets = df.Cols()
+		targets = df.Columns()
 	}
 
 	// Check the columns and prepare a key function for each one.

@@ -73,13 +73,13 @@ func (df *DataFrame) NumRows() int {
 	return df.nRows
 }
 
-// NumCols returns the number of columns in the DataFrame.
-func (df *DataFrame) NumCols() int {
+// NumColumns returns the number of columns in the DataFrame.
+func (df *DataFrame) NumColumns() int {
 	return len(df.columns)
 }
 
-// Cols returns the column names in order.
-func (df *DataFrame) Cols() []string {
+// Columns returns the column names in order.
+func (df *DataFrame) Columns() []string {
 	cols := make([]string, len(df.columns))
 
 	for i, col := range df.columns {
@@ -105,10 +105,10 @@ func (df *DataFrame) HasColumn(name string) bool {
 	return ok
 }
 
-// AddCol returns a new DataFrame with col added at the end.
+// AddColumn returns a new DataFrame with col added at the end.
 // The original DataFrame does not change.
 // The name of col must be unique and its length must match the other columns.
-func (df *DataFrame) AddCol(col Column) (*DataFrame, error) {
+func (df *DataFrame) AddColumn(col Column) (*DataFrame, error) {
 	if _, exists := df.index[col.Name()]; exists {
 		return nil, fmt.Errorf("duplicate column %q", col.Name())
 	}
@@ -130,15 +130,15 @@ func (df *DataFrame) AddCol(col Column) (*DataFrame, error) {
 // Concat returns a new DataFrame with the rows of df followed by those of other.
 // Both DataFrames must have the same column names and types.
 func (df *DataFrame) Concat(other *DataFrame) (*DataFrame, error) {
-	if df.NumCols() != other.NumCols() {
+	if df.NumColumns() != other.NumColumns() {
 		return nil, fmt.Errorf(
 			"concat: column count mismatch (%d vs %d)",
-			df.NumCols(),
-			other.NumCols(),
+			df.NumColumns(),
+			other.NumColumns(),
 		)
 	}
 
-	for _, col := range other.Cols() {
+	for _, col := range other.Columns() {
 		otherCol := Must(other.Column(col))
 		dfCol, err := df.Column(col)
 		if err != nil {
@@ -244,7 +244,7 @@ func (df *DataFrame) Rename(name, newName string) (*DataFrame, error) {
 
 // DropNulls returns a new DataFrame without the rows that contain a null.
 func (df *DataFrame) DropNulls() (*DataFrame, error) {
-	targets := df.Cols()
+	targets := df.Columns()
 
 	mask := bitmap.Full(df.nRows)
 

@@ -155,7 +155,7 @@ func (suite *rangeSkipSuite) TestScan_FilterAcrossRowGroups_StillCorrect() {
 		Collect()
 
 	suite.Require().NoError(err)
-	suite.Equal([]string{"name", "count"}, df.Cols())
+	suite.Equal([]string{"name", "count"}, df.Columns())
 	suite.Equal(
 		[]string{"c", "d"},
 		getCol[*gframe.StringColumn](suite.T(), df, "name").Data(),

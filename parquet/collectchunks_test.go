@@ -25,7 +25,7 @@ func (suite *collectChunksSuite) TestCollectChunks_FilterSelect_OnePerRowGroup()
 		CollectChunks(func(chunk *gframe.DataFrame) error {
 			calls++
 			totalRows += chunk.NumRows()
-			suite.Equal([]string{"kind"}, chunk.Cols())
+			suite.Equal([]string{"kind"}, chunk.Columns())
 			return nil
 		})
 
@@ -107,7 +107,7 @@ func (suite *collectChunksSuite) TestCollectChunks_EmptyFile_CallsFnOnceWithEmpt
 	suite.Require().NoError(err)
 	suite.Equal(1, calls)
 	suite.Equal(0, got.NumRows())
-	suite.Equal([]string{"kind"}, got.Cols())
+	suite.Equal([]string{"kind"}, got.Columns())
 }
 
 func TestCollectChunks(t *testing.T) {

@@ -16,14 +16,14 @@ type Expr interface {
 	eval(df *DataFrame) (bitmap.Bitmap, error)
 }
 
-// ColExpr is the starting point for building column expressions.
-type ColExpr struct {
+// ColumnExpr is the starting point for building column expressions.
+type ColumnExpr struct {
 	name string
 }
 
-// Col returns a ColExpr for the named column.
-func Col(name string) ColExpr {
-	return ColExpr{name: name}
+// Col returns a ColumnExpr for the named column.
+func Col(name string) ColumnExpr {
+	return ColumnExpr{name: name}
 }
 
 // CompareOp is the operator used in a CompareExpr.
@@ -51,15 +51,15 @@ type CompareExpr struct {
 	value any
 }
 
-func (c ColExpr) Eq(value any) Expr {
+func (c ColumnExpr) Eq(value any) Expr {
 	return CompareExpr{col: c.name, op: OpEq, value: value}
 }
 
-func (c ColExpr) Gt(value any) Expr {
+func (c ColumnExpr) Gt(value any) Expr {
 	return CompareExpr{col: c.name, op: OpGt, value: value}
 }
 
-func (c ColExpr) Lt(value any) Expr {
+func (c ColumnExpr) Lt(value any) Expr {
 	return CompareExpr{col: c.name, op: OpLt, value: value}
 }
 
@@ -71,15 +71,15 @@ type StringExpr struct {
 	value string
 }
 
-func (c ColExpr) Contains(value string) Expr {
+func (c ColumnExpr) Contains(value string) Expr {
 	return StringExpr{col: c.name, op: OpContains, value: value}
 }
 
-func (c ColExpr) HasPrefix(value string) Expr {
+func (c ColumnExpr) HasPrefix(value string) Expr {
 	return StringExpr{col: c.name, op: OpHasPrefix, value: value}
 }
 
-func (c ColExpr) HasSuffix(value string) Expr {
+func (c ColumnExpr) HasSuffix(value string) Expr {
 	return StringExpr{col: c.name, op: OpHasSuffix, value: value}
 }
 
@@ -88,7 +88,7 @@ type InExpr struct {
 	values []any
 }
 
-func (c ColExpr) In(values ...any) Expr {
+func (c ColumnExpr) In(values ...any) Expr {
 	return InExpr{col: c.name, values: values}
 }
 

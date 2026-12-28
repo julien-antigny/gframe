@@ -228,7 +228,7 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 		suite.Require().NoError(err)
 
-		suite.Equal([]string{"b", "a"}, res.Cols())
+		suite.Equal([]string{"b", "a"}, res.Columns())
 		suite.Equal(
 			[]int64{10, 20, 30, 40},
 			Must(res.Column("b")).(*Int64Column).Data(),
@@ -253,7 +253,7 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 		suite.Require().NoError(err)
 
-		suite.Equal([]string{"a", "b"}, res.Cols())
+		suite.Equal([]string{"a", "b"}, res.Columns())
 		suite.Equal(
 			[]int64{3, 4},
 			Must(res.Column("a")).(*Int64Column).Data(),
@@ -292,7 +292,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"a", "b"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b"}, result.Columns())
 		suite.True(src.scanLimitCalled)
 		suite.False(src.scanCalled)
 	})
@@ -313,7 +313,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"a", "b"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b"}, result.Columns())
 		suite.True(src.scanCalled)
 	})
 
@@ -332,7 +332,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.Equal([]string{"a"}, result.Cols())
+		suite.Equal([]string{"a"}, result.Columns())
 		suite.True(src.scanLimitCalled)
 		suite.False(src.scanCalled)
 	})
@@ -397,7 +397,7 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.ElementsMatch([]string{"a", "b", "c"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b", "c"}, result.Columns())
 		suite.Equal(
 			[]int64{3, 4}, Must(result.Column("a")).(*Int64Column).Data(),
 		)
@@ -415,7 +415,7 @@ func (suite *lazySuite) TestCollect() {
 		result, err := NewLazyFrame(src).Collect()
 
 		suite.Require().NoError(err)
-		suite.ElementsMatch([]string{"a", "b"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b"}, result.Columns())
 	})
 
 	suite.Run("select with no columns returns zero columns", func() {
@@ -431,7 +431,7 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Empty(result.Cols())
+		suite.Empty(result.Columns())
 	})
 
 	suite.Run("filter after select still pushes through to scan", func() {
@@ -472,7 +472,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.Require().NoError(err)
 		suite.True(src.scanLimitCalled)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"k", "sum", "n"}, result.Cols())
+		suite.ElementsMatch([]string{"k", "sum", "n"}, result.Columns())
 	})
 
 	suite.Run("group by zero chunks falls back without LimitedScanSource", func() {
@@ -492,7 +492,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.Require().NoError(err)
 		suite.True(src.scanCalled)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"k", "sum"}, result.Cols())
+		suite.ElementsMatch([]string{"k", "sum"}, result.Columns())
 	})
 
 	suite.Run("group by zero chunks with filter between scan and group by", func() {
@@ -512,7 +512,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"k", "sum"}, result.Cols())
+		suite.ElementsMatch([]string{"k", "sum"}, result.Columns())
 	})
 
 	suite.Run("filter arithmetic sub-expression", func() {
@@ -567,7 +567,7 @@ func (suite *lazySuite) TestCollectChunks() {
 		suite.False(src.scanCalled)
 		suite.Equal(1, calls)
 		suite.Equal(0, got.NumRows())
-		suite.Equal([]string{"a", "b"}, got.Cols())
+		suite.Equal([]string{"a", "b"}, got.Columns())
 	})
 
 	suite.Run("zero chunks falls back without LimitedScanSource", func() {
@@ -591,7 +591,7 @@ func (suite *lazySuite) TestCollectChunks() {
 		suite.True(src.scanCalled)
 		suite.Equal(1, calls)
 		suite.Equal(0, got.NumRows())
-		suite.Equal([]string{"a"}, got.Cols())
+		suite.Equal([]string{"a"}, got.Columns())
 	})
 }
 
@@ -833,7 +833,7 @@ func (suite *lazySuite) TestLimit() {
 		suite.True(src.scanLimitCalled)
 		suite.False(src.scanCalled)
 		suite.Equal(0, got.NumRows())
-		suite.Equal([]string{"v"}, got.Cols())
+		suite.Equal([]string{"v"}, got.Columns())
 	})
 
 	suite.Run("rejects a negative limit", func() {

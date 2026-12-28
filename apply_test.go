@@ -66,7 +66,7 @@ func (s *applySuite) Test_Apply() {
 	)
 
 	// string to int64
-	res, err := gframe.Apply(col, "n", func(s string) (int64, error) {
+	res, err := gframe.Apply("n", col, func(s string) (int64, error) {
 		v, err := strconv.ParseInt(s, 10, 64)
 		return v, err
 	})
@@ -74,14 +74,14 @@ func (s *applySuite) Test_Apply() {
 	s.Equal([]int64{1, 2, 3}, res.(*gframe.Int64Column).Data())
 
 	// string to string
-	res, err = gframe.Apply(col, "upper", func(s string) (string, error) {
+	res, err = gframe.Apply("upper", col, func(s string) (string, error) {
 		return strings.ToUpper(s), nil
 	})
 	s.Require().NoError(err)
 	s.Equal([]string{"1", "2", "3"}, res.(*gframe.StringColumn).Data())
 
 	// nil skipped to null
-	res, err = gframe.Apply(null, "n", func(s string) (int64, error) {
+	res, err = gframe.Apply("n", null, func(s string) (int64, error) {
 		return strconv.ParseInt(s, 10, 64)
 	})
 	s.Require().NoError(err)
@@ -91,7 +91,7 @@ func (s *applySuite) Test_Apply() {
 	s.False(col2.IsNull(2))
 
 	// f returns a error and Apply failed
-	_, err = gframe.Apply(col, "n", func(s string) (int64, error) {
+	_, err = gframe.Apply("n", col, func(s string) (int64, error) {
 		return 0, fmt.Errorf("intentional error")
 	})
 	s.Error(err)
@@ -109,7 +109,7 @@ func (s *applySuite) Test_ApplyOr() {
 	}
 
 	// error with value default and line valided
-	res, err := gframe.ApplyOr(col, "n", -1, parse)
+	res, err := gframe.ApplyOr("n", col, -1, parse)
 	s.Require().NoError(err)
 	c := res.(*gframe.Int64Column)
 	s.False(c.IsNull(0))
@@ -119,7 +119,7 @@ func (s *applySuite) Test_ApplyOr() {
 	s.Equal(int64(3), c.Data()[2])
 
 	// nil in input and nil in ouput
-	res, err = gframe.ApplyOr(null, "n", -1, parse)
+	res, err = gframe.ApplyOr("n", null, -1, parse)
 	s.Require().NoError(err)
 	s.True(res.(*gframe.Int64Column).IsNull(1))
 }
@@ -137,7 +137,7 @@ func (s *applySuite) Test_ApplyOrNull() {
 	}
 
 	// error and nil output
-	res, err := gframe.ApplyOrNull(col, "n", parse)
+	res, err := gframe.ApplyOrNull("n", col, parse)
 	s.Require().NoError(err)
 	c := res.(*gframe.Int64Column)
 	s.False(c.IsNull(0))
@@ -147,7 +147,7 @@ func (s *applySuite) Test_ApplyOrNull() {
 	s.Equal(int64(3), c.Data()[2])
 
 	// nil in input → nil in output
-	res, err = gframe.ApplyOrNull(null, "n", parse)
+	res, err = gframe.ApplyOrNull("n", null, parse)
 	s.Require().NoError(err)
 	s.True(res.(*gframe.Int64Column).IsNull(1))
 }
@@ -163,7 +163,7 @@ func (s *applySuite) Test_Apply2() {
 
 	// nominal
 	res, err := gframe.Apply2(
-		amounts, rates, "tax",
+		"tax", amounts, rates,
 		func(a, r float64) (float64, error) {
 			return a * r, nil
 		},
@@ -176,7 +176,7 @@ func (s *applySuite) Test_Apply2() {
 
 	// nil propagation
 	res, err = gframe.Apply2(
-		amounts, nullRates, "tax",
+		"tax", amounts, nullRates,
 		func(a, r float64) (float64, error) {
 			return a * r, nil
 		},
@@ -188,7 +188,7 @@ func (s *applySuite) Test_Apply2() {
 
 	// error -> fail
 	_, err = gframe.Apply2(
-		amounts, rates, "tax",
+		"tax", amounts, rates,
 		func(a, r float64) (float64, error) {
 			return 0, fmt.Errorf("fail")
 		},
@@ -198,7 +198,7 @@ func (s *applySuite) Test_Apply2() {
 	// different lengths -> error
 	short := gframe.Float64Col("x", []float64{1.0})
 	_, err = gframe.Apply2(
-		amounts, short, "tax",
+		"tax", amounts, short,
 		func(a, r float64) (float64, error) {
 			return a * r, nil
 		},
@@ -218,7 +218,7 @@ func (s *applySuite) Test_Apply2Or() {
 	}
 
 	// error -> dafault value and line valided
-	res, err := gframe.Apply2Or(a, b, "ratio", -1, div)
+	res, err := gframe.Apply2Or("ratio", a, b, -1, div)
 	s.Require().NoError(err)
 	c := res.(*gframe.Float64Column)
 	s.False(c.IsNull(1))
@@ -239,7 +239,7 @@ func (s *applySuite) Test_Apply2OrNull() {
 	}
 
 	// error -> nil
-	res, err := gframe.Apply2OrNull(a, b, "ratio", div)
+	res, err := gframe.Apply2OrNull("ratio", a, b, div)
 	s.Require().NoError(err)
 	c := res.(*gframe.Float64Column)
 	s.False(c.IsNull(0))

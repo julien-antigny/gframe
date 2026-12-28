@@ -16,7 +16,7 @@ import (
 func schemaFor(df *gframe.DataFrame) (*pq.Schema, error) {
 	group := pq.Group{}
 
-	for _, name := range df.Cols() {
+	for _, name := range df.Columns() {
 		col, err := df.Column(name)
 		if err != nil {
 			return nil, err
@@ -126,7 +126,7 @@ func fillColumn(rows []pq.Row, leaf pq.LeafColumn, col gframe.Column) error {
 // rowsFor converts each row of df to a Parquet row.
 // Columns are placed at the index set by schema.
 func rowsFor(df *gframe.DataFrame, schema *pq.Schema) ([]pq.Row, error) {
-	cols := df.Cols()
+	cols := df.Columns()
 
 	rows := make([]pq.Row, df.NumRows())
 	for i := range rows {

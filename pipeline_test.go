@@ -74,7 +74,7 @@ func (s *pipelineSuite) TestAddColumn_ApplyCol() {
 }
 
 func (s *pipelineSuite) TestAddColumn_CustomColBuilder() {
-	// A ColBuilder can be written by hand, without ApplyCol.
+	// A ColumnBuilder can be written by hand, without ApplyCol.
 	df := s.mustDF(gframe.Int64Col("id", []int64{1, 2, 3}))
 
 	res, err := df.Pipe().

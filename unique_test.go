@@ -113,7 +113,7 @@ func (s *uniqueSuite) TestAllColumnsPreserved() {
 	s.Require().NoError(err)
 
 	s.Equal(2, res.NumRows())
-	s.Equal(3, res.NumCols())
+	s.Equal(3, res.NumColumns())
 }
 
 func (s *uniqueSuite) TestNoArgs() {

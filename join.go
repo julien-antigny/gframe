@@ -112,9 +112,9 @@ func (left *DataFrame) Join(
 func assembleResult(
 	left, right *DataFrame, pairs []pair, on string,
 ) (*DataFrame, error) {
-	cols := make([]Column, 0, left.NumCols()+right.NumCols()-1)
+	cols := make([]Column, 0, left.NumColumns()+right.NumColumns()-1)
 
-	for _, name := range left.Cols() {
+	for _, name := range left.Columns() {
 		src := Must(left.Column(name))
 		if name == on {
 			// Key column: the left key, or the right key if no left row.
@@ -125,7 +125,7 @@ func assembleResult(
 		}
 	}
 
-	for _, name := range right.Cols() {
+	for _, name := range right.Columns() {
 		if name == on {
 			continue
 		}

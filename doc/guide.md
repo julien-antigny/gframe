@@ -51,7 +51,7 @@ renamed, err  := df.Rename("customer_id", "cid")
 // df still has "customer_id"; renamed has "cid"
 ```
 
-Columns can be shared between DataFrames. `Select`, `Rename` and `AddCol` reuse
+Columns can be shared between DataFrames. `Select`, `Rename` and `AddColumn` reuse
 the existing columns, while `Filter`, `Sort` and `Join` create new ones.
 Never modify the slice returned by `Data()` or `Collect`.
 
@@ -379,16 +379,16 @@ joined, err  = orders.Join(customers, "customer_id", gframe.FullOuter)
 the next value (lead). Rows without a source value are null.
 
 ```go
-lagged,  err := gframe.Shift(col, 1,  "prev_amount")  // lag
-leading, err := gframe.Shift(col, -1, "next_amount")  // lead
+lagged,  err := gframe.Shift("prev_amount", col, 1)  // lag
+leading, err := gframe.Shift("next_amount", col, -1) // lead
 ```
 
 `ShiftOver` does the same within each group. Values never move from one group to
 another.
 
 ```go
-shifted, err := gframe.ShiftOver(col, 1, "prev_amount", groupCol)
-df, err = df.AddCol(shifted)
+shifted, err := gframe.ShiftOver("prev_amount", col, 1, groupCol)
+df, err = df.AddColumn(shifted)
 ```
 
 ## CumSum / CumSumOver
@@ -398,8 +398,8 @@ the sum. `CumSumOver` restarts the sum for each group. Supported types are
 `int64`, `float64`, `float32` and `bool` (true counts as 1).
 
 ```go
-running, err := gframe.CumSum(col, "running_amount")
-perGroup, err := gframe.CumSumOver(col, "running_amount", groupCol)
+running, err := gframe.CumSum("running_amount", col)
+perGroup, err := gframe.CumSumOver("running_amount", col, groupCol)
 ```
 
 ## Column transforms
@@ -410,8 +410,8 @@ is null.
 ```go
 sum,  err := gframe.Add("total", col1, col2, col3)  // n columns
 prod, err := gframe.Mul("weight", col1, col2)
-diff, err := gframe.Sub(col1, col2, "delta")
-quot, err := gframe.Div(col1, col2, "ratio")        // zero divisor -> null
+diff, err := gframe.Sub("delta", col1, col2)
+quot, err := gframe.Div("ratio", col1, col2)        // zero divisor -> null
 ```
 
 Maximum, minimum and mean of each row. Nulls are skipped. A row is null only if
@@ -427,19 +427,19 @@ Conversion between numeric types. Casting `float64` to `int64` drops the
 fractional part.
 
 ```go
-asFloat, err := gframe.Cast[float64](intCol, "amount_f")
-asInt,   err := gframe.Cast[int64](floatCol, "qty")
+asFloat, err := gframe.Cast[float64]("amount_f", intCol)
+asInt,   err := gframe.Cast[int64]("qty", floatCol)
 ```
 
 Comparisons between two columns. They return a `BoolColumn`. If either value is
 null, the result is null.
 
 ```go
-eq,  err := gframe.Eq(a, b, "is_match")
-gt,  err := gframe.Gt(a, b, "a_gt_b")
-lt,  err := gframe.Lt(a, b, "a_lt_b")
-gte, err := gframe.Gte(a, b, "a_gte_b")
-lte, err := gframe.Lte(a, b, "a_lte_b")
+eq,  err := gframe.Eq("is_match", a, b)
+gt,  err := gframe.Gt("a_gt_b", a, b)
+lt,  err := gframe.Lt("a_lt_b", a, b)
+gte, err := gframe.Gte("a_gte_b", a, b)
+lte, err := gframe.Lte("a_lte_b", a, b)
 ```
 
 ## String column concatenation
@@ -462,17 +462,17 @@ return a new column. Null values stay null.
 
 ```go
 // Apply: stops at the first error and returns it.
-parsed, err := gframe.Apply[string, int64](col, "qty", func(s string) (int64, error) {
+parsed, err := gframe.Apply[string, int64]("qty", col, func(s string) (int64, error) {
     return strconv.ParseInt(s, 10, 64)
 })
 
 // ApplyOr: on error, the row gets the default value.
-safe, err := gframe.ApplyOr[string, int64](col, "qty", 0, func(s string) (int64, error) {
+safe, err := gframe.ApplyOr[string, int64]("qty", col, 0, func(s string) (int64, error) {
     return strconv.ParseInt(s, 10, 64)
 })
 
 // ApplyOrNull: on error, the row is null.
-nullable, err := gframe.ApplyOrNull[string, int64](col, "qty", func(s string) (int64, error) {
+nullable, err := gframe.ApplyOrNull[string, int64]("qty", col, func(s string) (int64, error) {
     return strconv.ParseInt(s, 10, 64)
 })
 ```
@@ -487,14 +487,14 @@ value is null, the result is null.
 
 ```go
 // Apply2: stops at the first error and returns it.
-tax, err := gframe.Apply2[float64, float64, float64](amountCol, rateCol, "tax",
+tax, err := gframe.Apply2[float64, float64, float64]("tax", amountCol, rateCol,
     func(amount, rate float64) (float64, error) {
         return amount * rate, nil
     },
 )
 
 // Apply2Or: on error, the row gets the default value.
-ratio, err := gframe.Apply2Or[float64, float64, float64](a, b, "ratio", -1,
+ratio, err := gframe.Apply2Or[float64, float64, float64]("ratio", a, b, -1,
     func(x, y float64) (float64, error) {
         if y == 0 {
             return 0, fmt.Errorf("division by zero")
@@ -504,7 +504,7 @@ ratio, err := gframe.Apply2Or[float64, float64, float64](a, b, "ratio", -1,
 )
 
 // Apply2OrNull: on error, the row is null.
-ratio, err = gframe.Apply2OrNull[float64, float64, float64](a, b, "ratio",
+ratio, err = gframe.Apply2OrNull[float64, float64, float64]("ratio", a, b,
     func(x, y float64) (float64, error) {
         if y == 0 {
             return 0, fmt.Errorf("division by zero")
@@ -598,7 +598,7 @@ for i, v := range amounts {
     discounted[i] = v * 0.9
 }
 
-df, err = df.AddCol(gframe.Float64Col("discounted", discounted))
+df, err = df.AddColumn(gframe.Float64Col("discounted", discounted))
 ```
 
 ## Pipeline

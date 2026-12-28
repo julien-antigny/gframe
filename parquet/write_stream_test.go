@@ -52,7 +52,7 @@ func (suite *sinkSuite) TestWriteStream_StreamingWrite_OneRowGroupPerChunk() {
 
 	got, err := Read(dst, 100)
 	suite.Require().NoError(err)
-	suite.Equal([]string{"kind", "value"}, got.Cols())
+	suite.Equal([]string{"kind", "value"}, got.Columns())
 	suite.Equal(
 		[]string{"b", "a", "c", "b", "a", "c"},
 		getCol[*gframe.StringColumn](suite.T(), got, "kind").Data(),
@@ -128,7 +128,7 @@ func (suite *sinkSuite) TestWriteStream_EmptySource_ProducesSchemaCorrectEmptyFi
 
 	got, err := Read(dst, 100)
 	suite.Require().NoError(err)
-	suite.Equal([]string{"kind", "value"}, got.Cols())
+	suite.Equal([]string{"kind", "value"}, got.Columns())
 	suite.Equal(0, got.NumRows())
 }
 
@@ -146,7 +146,7 @@ func (suite *sinkSuite) TestWrite_OneRowGroup() {
 
 	got, err := Read(dst, 100)
 	suite.Require().NoError(err)
-	suite.Equal([]string{"kind", "value"}, got.Cols())
+	suite.Equal([]string{"kind", "value"}, got.Columns())
 	suite.Equal(
 		[]string{"a", "b", "a"},
 		getCol[*gframe.StringColumn](suite.T(), got, "kind").Data(),

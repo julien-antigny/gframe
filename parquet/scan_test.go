@@ -92,7 +92,7 @@ func (suite *scanSuite) TestScan() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Equal([]string{"name", "count"}, df.Cols())
+		suite.Equal([]string{"name", "count"}, df.Columns())
 		suite.Equal(2, df.NumRows())
 		suite.Equal(
 			[]string{"bob", "carol"},
@@ -117,7 +117,9 @@ func (suite *scanSuite) TestScan() {
 		suite.Require().NoError(err)
 		// The filter does not use "name", "score" and "flag", but they must
 		// still be returned because there is no Select.
-		suite.ElementsMatch([]string{"name", "count", "score", "flag"}, df.Cols())
+		suite.ElementsMatch(
+			[]string{"name", "count", "score", "flag"}, df.Columns(),
+		)
 		suite.Equal(1, df.NumRows())
 		suite.Equal(
 			[]string{"bob"},
@@ -154,7 +156,7 @@ func (suite *scanSuite) TestScan() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, df.NumRows())
-		suite.Equal([]string{"name", "count"}, df.Cols())
+		suite.Equal([]string{"name", "count"}, df.Columns())
 	})
 
 	suite.Run("no limit arg reads every row", func() {
@@ -187,7 +189,9 @@ func (suite *scanSuite) TestScan() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, df.NumRows())
-		suite.ElementsMatch([]string{"name", "count", "score", "flag"}, df.Cols())
+		suite.ElementsMatch(
+			[]string{"name", "count", "score", "flag"}, df.Columns(),
+		)
 	})
 }
 
@@ -316,7 +320,7 @@ func (suite *scanSuite) TestScanChunks() {
 		src := Source{Path: path, Limit: 1000}
 
 		err := src.ScanChunks([]string{"name"}, func(chunk *gframe.DataFrame) error {
-			suite.Equal([]string{"name"}, chunk.Cols())
+			suite.Equal([]string{"name"}, chunk.Columns())
 			return nil
 		})
 		suite.Require().NoError(err)
@@ -333,7 +337,7 @@ func (suite *scanSuite) TestGroupBy() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Equal([]string{"kind", "sum", "n"}, df.Cols())
+		suite.Equal([]string{"kind", "sum", "n"}, df.Columns())
 		suite.Equal(3, df.NumRows())
 		suite.Equal(
 			[]string{"a", "b", "c"},
@@ -382,7 +386,7 @@ func (suite *scanSuite) TestGroupBy() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Equal([]string{"kind", "sum"}, df.Cols())
+		suite.Equal([]string{"kind", "sum"}, df.Columns())
 		suite.Equal(
 			[]float64{7, 9, 11},
 			getCol[*gframe.Float64Column](suite.T(), df, "sum").Data(),
@@ -405,7 +409,7 @@ func (suite *scanSuite) TestGroupBy() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Equal([]string{"kind", "sum"}, df.Cols())
+		suite.Equal([]string{"kind", "sum"}, df.Columns())
 		suite.Equal(
 			[]string{"b", "a", "c"},
 			getCol[*gframe.StringColumn](suite.T(), df, "kind").Data(),
@@ -426,7 +430,7 @@ func (suite *scanSuite) TestGroupBy() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Equal([]string{"sum"}, df.Cols())
+		suite.Equal([]string{"sum"}, df.Columns())
 		suite.Equal(
 			[]float64{10, 7, 11},
 			getCol[*gframe.Float64Column](suite.T(), df, "sum").Data(),
@@ -445,7 +449,7 @@ func (suite *scanSuite) TestGroupBy() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Equal([]string{"kind", "sum", "n"}, df.Cols())
+		suite.Equal([]string{"kind", "sum", "n"}, df.Columns())
 		suite.Equal(0, df.NumRows())
 	})
 }
