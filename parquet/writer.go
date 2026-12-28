@@ -174,7 +174,7 @@ func WriteTo(w io.Writer, df *gframe.DataFrame) error {
 	return writer.Close()
 }
 
-// Write writes df to a Parquet file at path.
+// Write writes df to a Parquet file at path, as a single row group.
 // It creates the file, or overwrites it if it exists.
 func Write(path string, df *gframe.DataFrame) error {
 	f, err := os.Create(path)

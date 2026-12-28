@@ -41,10 +41,10 @@ func (s Source) ScanChunks(
 	return scanChunks(s.Path, s.Limit, wantSet(columns), fn)
 }
 
-// ScanParquet returns a LazyFrame that reads the Parquet file at path.
+// Scan returns a LazyFrame that reads the Parquet file at path.
 // Without limit, it reads all rows.
 // If limit is 0, it reads no rows, which is useful to check the schema.
-func ScanParquet(path string, limit ...int) *gframe.LazyFrame {
+func Scan(path string, limit ...int) *gframe.LazyFrame {
 	l := math.MaxInt
 	if len(limit) > 0 {
 		l = limit[0]

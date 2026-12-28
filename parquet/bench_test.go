@@ -125,7 +125,7 @@ func BenchmarkTotalPerCustomer(b *testing.B) {
 
 	b.Run("lazy", func(b *testing.B) {
 		runBench(b, 1000, func() (*gframe.DataFrame, error) {
-			return parquet.ScanParquet(path).
+			return parquet.Scan(path).
 				Filter(lazy.Col("status").Eq("paid")).
 				GroupBy("customer").
 				Agg(gframe.SumAgg("amount", "total")).
@@ -155,7 +155,7 @@ func BenchmarkRecentOrders(b *testing.B) {
 
 	b.Run("lazy", func(b *testing.B) {
 		runBench(b, want, func() (*gframe.DataFrame, error) {
-			return parquet.ScanParquet(path).
+			return parquet.Scan(path).
 				Filter(lazy.Col("order_id").Gt(benchRecent)).
 				Select("customer", "amount").
 				Collect()

@@ -13,5 +13,5 @@ import (
 func (s *Suite) ParquetFile(df *gframe.DataFrame) *gframe.LazyFrame {
 	path := filepath.Join(s.T().TempDir(), "input.parquet")
 	s.Require().NoError(parquet.Write(path, df))
-	return parquet.ScanParquet(path)
+	return parquet.Scan(path)
 }

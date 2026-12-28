@@ -100,7 +100,7 @@ plan before reading data:
 - it skips Parquet row groups that cannot match the filter.
 
 ```go
-df, err := parquet.ScanParquet("orders.parquet").
+df, err := parquet.Scan("orders.parquet").
     Filter(lazy.Col("status").Eq("paid")).
     Select("customer_id", "amount").
     Collect()
@@ -114,12 +114,12 @@ lazy.Col("amount").Gt(10.0).And(lazy.Col("status").Eq("paid"))
 lazy.Col("a").Add(lazy.Col("b")).Gt(5) // arithmetic is supported
 ```
 
-The row limit of `ScanParquet` is optional. Pass 0 to get only the schema.
+The row limit of `Scan` is optional. Pass 0 to get only the schema.
 
 ```go
-parquet.ScanParquet("orders.parquet")        // no limit
-parquet.ScanParquet("orders.parquet", 1_000) // first 1,000 rows
-parquet.ScanParquet("orders.parquet", 0)     // schema only
+parquet.Scan("orders.parquet")        // no limit
+parquet.Scan("orders.parquet", 1_000) // first 1,000 rows
+parquet.Scan("orders.parquet", 0)     // schema only
 ```
 
 Call `df.Lazy()` to turn an existing `*DataFrame` into a `LazyFrame`.
@@ -128,7 +128,7 @@ Call `df.Lazy()` to turn an existing `*DataFrame` into a `LazyFrame`.
 (`SumAgg`, `CountAgg`, `MeanAgg`, ...):
 
 ```go
-totals, err := parquet.ScanParquet("orders.parquet").
+totals, err := parquet.Scan("orders.parquet").
     GroupBy("customer_id").
     Agg(gframe.SumAgg("amount", "total_amount")).
     Collect()
@@ -139,7 +139,7 @@ Use `CollectChunks` when the result is too large for memory. With `Filter` and
 reads the file chunk by chunk and calls your function once with the final result.
 
 ```go
-err := parquet.ScanParquet("orders.parquet").
+err := parquet.Scan("orders.parquet").
     Filter(lazy.Col("status").Eq("paid")).
     Select("customer_id", "amount").
     CollectChunks(func(chunk *gframe.DataFrame) error {
@@ -153,7 +153,7 @@ file, with one row group per chunk:
 
 ```go
 err := parquet.WriteStream(
-    parquet.ScanParquet("orders.parquet").
+    parquet.Scan("orders.parquet").
         Filter(lazy.Col("status").Eq("paid")).
         Select("customer_id", "amount"),
     "paid_orders.parquet",
