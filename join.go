@@ -83,13 +83,13 @@ func probe(leftCol, rightCol Column, hash map[string][]int, jt JoinType) []pair 
 	return pairs
 }
 
-// Join joins left and right on the column on.
+// Join joins df (the left side) and right on the column on.
 // Other columns must have different names on each side.
 // Rename duplicates before calling Join.
-func (left *DataFrame) Join(
+func (df *DataFrame) Join(
 	right *DataFrame, on string, jt JoinType,
 ) (*DataFrame, error) {
-	leftCol, err := left.Column(on)
+	leftCol, err := df.Column(on)
 	if err != nil {
 		return nil, fmt.Errorf("join: column %q not found in left", on)
 	}
@@ -104,7 +104,7 @@ func (left *DataFrame) Join(
 	hash := buildHash(rightCol)
 	pairs := probe(leftCol, rightCol, hash, jt)
 
-	return assembleResult(left, right, pairs, on)
+	return assembleResult(df, right, pairs, on)
 }
 
 // assembleResult builds the output DataFrame from pairs.
