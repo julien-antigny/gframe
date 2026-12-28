@@ -90,7 +90,7 @@ func (l *LazyFrame) GroupBy(cols ...string) *LazyGroupedFrame {
 
 // Agg adds aggregations to the lazy plan.
 // Chunked sources are aggregated chunk by chunk. Others are loaded in full first.
-func (g *LazyGroupedFrame) Agg(aggs ...aggregator) *LazyFrame {
+func (g *LazyGroupedFrame) Agg(aggs ...Aggregator) *LazyFrame {
 	return &LazyFrame{
 		plan: lazy.GroupByPlan{
 			Input: g.input,
@@ -664,11 +664,11 @@ func emptySourceResult(
 // groupByScanColumns returns the source columns needed by a GroupBy:
 // group keys, aggregation inputs and columns used by nested plans.
 func groupByScanColumns(
-	input lazy.LogicalPlan, by []string, aggs []aggregator,
+	input lazy.LogicalPlan, by []string, aggs []Aggregator,
 ) ([]string, error) {
 	groupCols := append([]string(nil), by...)
 	for _, a := range aggs {
-		if c := a.sourceColumn(); c != "" {
+		if c := a.col; c != "" {
 			groupCols = append(groupCols, c)
 		}
 	}
@@ -688,7 +688,7 @@ func groupByScanColumns(
 func execChunkedGroupBy(
 	src ChunkedScanSource, cols []string,
 	transform func(*DataFrame) (*DataFrame, error),
-	by []string, aggs []aggregator,
+	by []string, aggs []Aggregator,
 ) (*DataFrame, error) {
 	sg, err := newStreamGroupBy(by, aggs...)
 	if err != nil {
@@ -783,7 +783,7 @@ func execPlan(plan, root lazy.LogicalPlan) (*DataFrame, error) {
 		return input.Select(node.Columns...)
 
 	case lazy.GroupByPlan:
-		aggs, ok := node.Aggs.([]aggregator)
+		aggs, ok := node.Aggs.([]Aggregator)
 		if !ok {
 			return nil, fmt.Errorf(
 				"lazy: GroupByPlan.Aggs has unexpected type %T", node.Aggs,

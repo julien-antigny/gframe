@@ -114,7 +114,7 @@ func (p *Pipeline) Join(other *DataFrame, on string, jt JoinType) *Pipeline {
 
 // GroupByAgg groups by cols and applies aggs in a single step.
 // It replaces DataFrame.GroupBy followed by GroupedDataFrame.Agg.
-func (p *Pipeline) GroupByAgg(cols []string, aggs ...aggregator) *Pipeline {
+func (p *Pipeline) GroupByAgg(cols []string, aggs ...Aggregator) *Pipeline {
 	if p.err != nil {
 		return p
 	}
