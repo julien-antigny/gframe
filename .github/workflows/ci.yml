@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The jobs below run in parallel. Each one shows as its own check.
+jobs:
+  test:
+    name: go test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./...
+
+  mod-tidy:
+    name: go mod tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Fails if go.mod or go.sum differ from what go mod tidy gives.
+      - run: go mod tidy -diff
+
+  lint:
+    name: golangci-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Runs the linters (go vet and go-check-sumtype included)
+      # and the gofmt check set in .golangci.yml.
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16.0
+
+  # One check that passes only if all the jobs above pass.
+  # Branch protection can require this check alone, even when jobs change.
+  required:
+    name: Required checks
+    if: always()
+    needs: [test, mod-tidy, lint]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the results of all jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq '[.[] | select(.result != "success")] | length')
+          if [ "$failed" -ne 0 ]; then
+            echo "Some required checks did not pass."
+            exit 1
+          fi
+          echo "All required checks passed."
