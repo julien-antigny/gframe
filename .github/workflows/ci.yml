@@ -13,24 +13,63 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs below run in parallel. Each one shows as its own check.
 jobs:
-  check:
+  test:
+    name: go test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - run: go test -race ./...
 
-      # Runs the linters and the gofmt check set in .golangci.yml.
-      - name: Lint
-        uses: golangci/golangci-lint-action@v10
+  mod-tidy:
+    name: go mod tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Fails if go.mod or go.sum differ from what go mod tidy gives.
+      - run: go mod tidy -diff
+
+  lint:
+    name: golangci-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Runs the linters (go vet included) and the gofmt check
+      # set in .golangci.yml.
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: v2.16.0
 
-      - name: Check type switches on Column
-        run: go run github.com/alecthomas/go-check-sumtype/cmd/go-check-sumtype@v0.5.0 ./...
+  sumtype:
+    name: go-check-sumtype
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Checks that type switches on Column handle every column type.
+      - run: go run github.com/alecthomas/go-check-sumtype/cmd/go-check-sumtype@v0.5.0 ./...
 
-      - name: Test
-        run: go test -race ./...
+  # One check that passes only if all the jobs above pass.
+  # Branch protection can require this check alone, even when jobs change.
+  required:
+    name: Required checks
+    if: always()
+    needs: [test, mod-tidy, lint, sumtype]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the results of all jobs
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+      - run: echo "All required checks passed."
