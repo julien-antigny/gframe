@@ -181,7 +181,7 @@ func Mul(name string, cols ...Column) (Column, error) {
 
 // Sub returns a new column with a - b for each row.
 // If either value is null, the result is null.
-func Sub(a, b Column, name string) (Column, error) {
+func Sub(name string, a, b Column) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("sub: %w", err)
 	}
@@ -221,7 +221,7 @@ func Sub(a, b Column, name string) (Column, error) {
 
 // Div returns a new column with a / b for each row.
 // If either value is null or b is zero, the result is null.
-func Div(a, b Column, name string) (Column, error) {
+func Div(name string, a, b Column) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("div: %w", err)
 	}
@@ -439,7 +439,7 @@ func toFloat64At(col Column, i int) (float64, bool) {
 
 // Cast converts col to a column of type To (int64 or float64).
 // Casting float64 to int64 drops the fractional part.
-func Cast[To int64 | float64](col Column, name string) (Column, error) {
+func Cast[To int64 | float64](name string, col Column) (Column, error) {
 	n := col.Len()
 	out := make([]To, n)
 	valid := make([]bool, n)
@@ -476,9 +476,9 @@ func Cast[To int64 | float64](col Column, name string) (Column, error) {
 	}
 }
 
-// Equal returns a BoolColumn where result[i] = a[i] == b[i].
+// Eq returns a BoolColumn where result[i] = a[i] == b[i].
 // If either value is null, the result is null.
-func Equal(a, b Column, name string) (Column, error) {
+func Eq(name string, a, b Column) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("equal: %w", err)
 	}
@@ -523,7 +523,7 @@ func Equal(a, b Column, name string) (Column, error) {
 
 // Gt returns a BoolColumn where result[i] = a[i] > b[i].
 // If either value is null, the result is null.
-func Gt(a, b Column, name string) (Column, error) {
+func Gt(name string, a, b Column) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("gt: %w", err)
 	}
@@ -566,7 +566,7 @@ func Gt(a, b Column, name string) (Column, error) {
 
 // Lt returns a BoolColumn where result[i] = a[i] < b[i].
 // If either value is null, the result is null.
-func Lt(a, b Column, name string) (Column, error) {
+func Lt(name string, a, b Column) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("lt: %w", err)
 	}
@@ -605,7 +605,7 @@ func Lt(a, b Column, name string) (Column, error) {
 
 // Gte returns a BoolColumn where result[i] = a[i] >= b[i].
 // If either value is null, the result is null.
-func Gte(a, b Column, name string) (Column, error) {
+func Gte(name string, a, b Column) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("gte: %w", err)
 	}
@@ -644,7 +644,7 @@ func Gte(a, b Column, name string) (Column, error) {
 
 // Lte returns a BoolColumn where result[i] = a[i] <= b[i].
 // If either value is null, the result is null.
-func Lte(a, b Column, name string) (Column, error) {
+func Lte(name string, a, b Column) (Column, error) {
 	if err := checkSameTypeAndLen(a, b); err != nil {
 		return nil, fmt.Errorf("lte: %w", err)
 	}

@@ -121,13 +121,13 @@ func (p *Pipeline) GroupByAgg(cols []string, aggs ...Aggregator) *Pipeline {
 	return p.chain(p.df.GroupBy(cols...).Agg(aggs...))
 }
 
-// ColBuilder builds a new Column from the current DataFrame of a pipeline.
+// ColumnBuilder builds a new Column from the current DataFrame of a pipeline.
 // Pipeline methods cannot have type parameters, so generic functions
-// like ApplyCol return a ColBuilder instead.
-type ColBuilder func(df *DataFrame) (Column, error)
+// like ApplyCol return a ColumnBuilder instead.
+type ColumnBuilder func(df *DataFrame) (Column, error)
 
 // AddColumn adds the column built by cb to the DataFrame.
-func (p *Pipeline) AddColumn(cb ColBuilder) *Pipeline {
+func (p *Pipeline) AddColumn(cb ColumnBuilder) *Pipeline {
 	if p.err != nil {
 		return p
 	}
@@ -135,20 +135,20 @@ func (p *Pipeline) AddColumn(cb ColBuilder) *Pipeline {
 	if err != nil {
 		return &Pipeline{err: err}
 	}
-	return p.chain(p.df.AddCol(col))
+	return p.chain(p.df.AddColumn(col))
 }
 
-// ApplyCol returns a ColBuilder that applies f to each value of colName.
+// ApplyCol returns a ColumnBuilder that applies f to each value of colName.
 // The new column is called outName.
 // Nulls and errors are handled as in Apply.
 func ApplyCol[In, Out any](
 	colName, outName string, f func(In) (Out, error),
-) ColBuilder {
+) ColumnBuilder {
 	return func(df *DataFrame) (Column, error) {
-		col, err := df.GetColumn(colName)
+		col, err := df.Column(colName)
 		if err != nil {
 			return nil, err
 		}
-		return Apply(col, outName, f)
+		return Apply(outName, col, f)
 	}
 }

@@ -34,8 +34,15 @@ type GroupByPlan struct {
 	Aggs  any
 }
 
+// LimitPlan keeps the first N rows of Input.
+type LimitPlan struct {
+	Input LogicalPlan
+	N     int
+}
+
 func (ScanPlan) isPlan()    {}
 func (FilterPlan) isPlan()  {}
 func (ProjectPlan) isPlan() {}
 func (EmptyPlan) isPlan()   {}
 func (GroupByPlan) isPlan() {}
+func (LimitPlan) isPlan()   {}

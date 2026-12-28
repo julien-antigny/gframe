@@ -16,7 +16,7 @@ import (
 func (df *DataFrame) String() string {
 	newDf := Must(df.Head(10))
 
-	cols := newDf.Cols()
+	cols := newDf.Columns()
 	if len(cols) == 0 {
 		return "(empty dataframe)"
 	}
@@ -77,7 +77,7 @@ func (df *DataFrame) String() string {
 // Floats have 2 decimal places. Dates use their default format.
 // Nulls are shown as "null".
 func formatCol(df *DataFrame, name string) []string {
-	col := Must(df.GetColumn(name))
+	col := Must(df.Column(name))
 
 	out := make([]string, df.nRows)
 

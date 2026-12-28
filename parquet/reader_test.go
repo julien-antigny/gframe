@@ -31,7 +31,7 @@ func writeParquet[T any](t *testing.T, rows []T) (*bytes.Reader, int64) {
 }
 
 func getCol[C gframe.Column](t *testing.T, df *gframe.DataFrame, name string) C {
-	col, err := df.GetColumn(name)
+	col, err := df.Column(name)
 	require.NoError(t, err, "column %q not found", name)
 
 	c, ok := col.(C)
@@ -196,7 +196,7 @@ func (suite *readerSuite) TestReadFrom_LimitZero() {
 	df, err := ReadFrom(r, size, 0)
 	suite.Require().NoError(err)
 	suite.Equal(0, df.NumRows())
-	suite.Equal([]string{"name", "count", "score", "flag"}, df.Cols())
+	suite.Equal([]string{"name", "count", "score", "flag"}, df.Columns())
 }
 
 func (suite *readerSuite) TestReadFrom_EmptyFile() {
@@ -210,7 +210,7 @@ func (suite *readerSuite) TestReadFrom_EmptyFile() {
 	df, err := ReadFrom(bytes.NewReader(b), int64(len(b)), 100)
 	suite.Require().NoError(err)
 	suite.Equal(0, df.NumRows())
-	suite.Equal([]string{"name", "count", "score", "flag"}, df.Cols())
+	suite.Equal([]string{"name", "count", "score", "flag"}, df.Columns())
 }
 
 func (suite *readerSuite) TestReadFrom_LimitExceedsRows() {

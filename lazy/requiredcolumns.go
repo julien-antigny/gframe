@@ -37,6 +37,8 @@ func HasProjection(plan LogicalPlan) bool {
 		return true
 	case FilterPlan:
 		return HasProjection(node.Input)
+	case LimitPlan:
+		return HasProjection(node.Input)
 	default:
 		return false
 	}
@@ -74,6 +76,11 @@ func collectRequiredColumns(plan LogicalPlan, set map[string]struct{}) error {
 			set[c] = struct{}{}
 		}
 
+		if err := collectRequiredColumns(node.Input, set); err != nil {
+			return err
+		}
+
+	case LimitPlan:
 		if err := collectRequiredColumns(node.Input, set); err != nil {
 			return err
 		}

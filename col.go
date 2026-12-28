@@ -30,7 +30,7 @@ const (
 // Column is the interface implemented by all column types.
 // Use type assertions to access typed data:
 //
-//	col, _ := df.GetColumn("price")
+//	col, _ := df.Column("price")
 //	prices := col.(*gframe.Float64Column).Data()
 //
 //sumtype:decl
@@ -133,12 +133,12 @@ func Float64ColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return Float64ColFromBitmap(name, data, valid, hasNulls), nil
+	return float64ColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// Float64ColFromBitmap creates a nullable float64 column from a validity
+// float64ColFromBitmap creates a nullable float64 column from a validity
 // bitmap. It avoids the []bool conversion.
-func Float64ColFromBitmap(
+func float64ColFromBitmap(
 	name string, data []float64, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &Float64Column{
@@ -179,12 +179,12 @@ func Float32ColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return Float32ColFromBitmap(name, data, valid, hasNulls), nil
+	return float32ColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// Float32ColFromBitmap creates a nullable float32 column from a validity
+// float32ColFromBitmap creates a nullable float32 column from a validity
 // bitmap. It avoids the []bool conversion.
-func Float32ColFromBitmap(
+func float32ColFromBitmap(
 	name string, data []float32, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &Float32Column{
@@ -227,12 +227,12 @@ func Int64ColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return Int64ColFromBitmap(name, data, valid, hasNulls), nil
+	return int64ColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// Int64ColFromBitmap creates a nullable int64 column from a validity
-// bitmap. See [Float64ColFromBitmap].
-func Int64ColFromBitmap(
+// int64ColFromBitmap creates a nullable int64 column from a validity
+// bitmap. See [float64ColFromBitmap].
+func int64ColFromBitmap(
 	name string, data []int64, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &Int64Column{
@@ -270,12 +270,12 @@ func StringColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return StringColFromBitmap(name, data, valid, hasNulls), nil
+	return stringColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// StringColFromBitmap creates a nullable string column from a validity
-// bitmap. See [Float64ColFromBitmap].
-func StringColFromBitmap(
+// stringColFromBitmap creates a nullable string column from a validity
+// bitmap. See [float64ColFromBitmap].
+func stringColFromBitmap(
 	name string, data []string, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &StringColumn{
@@ -318,12 +318,12 @@ func BoolColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return BoolColFromBitmap(name, data, valid, hasNulls), nil
+	return boolColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// BoolColFromBitmap creates a nullable bool column from a validity
-// bitmap. See [Float64ColFromBitmap].
-func BoolColFromBitmap(
+// boolColFromBitmap creates a nullable bool column from a validity
+// bitmap. See [float64ColFromBitmap].
+func boolColFromBitmap(
 	name string, data []bool, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &BoolColumn{
@@ -366,12 +366,12 @@ func DateColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return DateColFromBitmap(name, data, valid, hasNulls), nil
+	return dateColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// DateColFromBitmap creates a nullable date column from a validity
-// bitmap. See [Float64ColFromBitmap].
-func DateColFromBitmap(
+// dateColFromBitmap creates a nullable date column from a validity
+// bitmap. See [float64ColFromBitmap].
+func dateColFromBitmap(
 	name string, data []time.Time, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &DateColumn{
@@ -414,12 +414,12 @@ func ListInt64ColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return ListInt64ColFromBitmap(name, data, valid, hasNulls), nil
+	return listInt64ColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// ListInt64ColFromBitmap creates a nullable column of int64 lists from a
-// validity bitmap. See [Float64ColFromBitmap].
-func ListInt64ColFromBitmap(
+// listInt64ColFromBitmap creates a nullable column of int64 lists from a
+// validity bitmap. See [float64ColFromBitmap].
+func listInt64ColFromBitmap(
 	name string, data [][]int64, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &ListInt64Column{
@@ -462,12 +462,12 @@ func ListFloat64ColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return ListFloat64ColFromBitmap(name, data, valid, hasNulls), nil
+	return listFloat64ColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// ListFloat64ColFromBitmap creates a nullable column of float64 lists from a
-// validity bitmap. See [Float64ColFromBitmap].
-func ListFloat64ColFromBitmap(
+// listFloat64ColFromBitmap creates a nullable column of float64 lists from a
+// validity bitmap. See [float64ColFromBitmap].
+func listFloat64ColFromBitmap(
 	name string, data [][]float64, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &ListFloat64Column{
@@ -510,12 +510,12 @@ func ListFloat32ColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return ListFloat32ColFromBitmap(name, data, valid, hasNulls), nil
+	return listFloat32ColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// ListFloat32ColFromBitmap creates a nullable column of float32 lists from a
-// validity bitmap. See [Float64ColFromBitmap].
-func ListFloat32ColFromBitmap(
+// listFloat32ColFromBitmap creates a nullable column of float32 lists from a
+// validity bitmap. See [float64ColFromBitmap].
+func listFloat32ColFromBitmap(
 	name string, data [][]float32, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &ListFloat32Column{
@@ -558,12 +558,12 @@ func ListStringColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return ListStringColFromBitmap(name, data, valid, hasNulls), nil
+	return listStringColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// ListStringColFromBitmap creates a nullable column of string lists from a
-// validity bitmap. See [Float64ColFromBitmap].
-func ListStringColFromBitmap(
+// listStringColFromBitmap creates a nullable column of string lists from a
+// validity bitmap. See [float64ColFromBitmap].
+func listStringColFromBitmap(
 	name string, data [][]string, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &ListStringColumn{
@@ -606,12 +606,12 @@ func ListBoolColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return ListBoolColFromBitmap(name, data, valid, hasNulls), nil
+	return listBoolColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// ListBoolColFromBitmap creates a nullable column of bool lists from a
-// validity bitmap. See [Float64ColFromBitmap].
-func ListBoolColFromBitmap(
+// listBoolColFromBitmap creates a nullable column of bool lists from a
+// validity bitmap. See [float64ColFromBitmap].
+func listBoolColFromBitmap(
 	name string, data [][]bool, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &ListBoolColumn{
@@ -654,12 +654,12 @@ func ListDateColNullable(
 		)
 	}
 	valid, hasNulls := bitmapFromValid(isValid)
-	return ListDateColFromBitmap(name, data, valid, hasNulls), nil
+	return listDateColFromBitmap(name, data, valid, hasNulls), nil
 }
 
-// ListDateColFromBitmap creates a nullable column of date lists from a
-// validity bitmap. See [Float64ColFromBitmap].
-func ListDateColFromBitmap(
+// listDateColFromBitmap creates a nullable column of date lists from a
+// validity bitmap. See [float64ColFromBitmap].
+func listDateColFromBitmap(
 	name string, data [][]time.Time, valid bitmap.Bitmap, hasNulls bool,
 ) Column {
 	return &ListDateColumn{

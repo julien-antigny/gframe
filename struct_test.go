@@ -69,74 +69,74 @@ func (suite *structSuite) TestFromStructList() {
 
 		suite.Require().Equal(2, df.NumRows())
 
-		colName, err := df.GetColumn("Name")
+		colName, err := df.Column("Name")
 		suite.Require().NoError(err)
 		suite.Equal([]string{"Bob", "Alice"}, colName.(*StringColumn).Data())
 
-		isSubscriberCol, err := df.GetColumn("IsSubscriber")
+		isSubscriberCol, err := df.Column("IsSubscriber")
 		suite.Require().NoError(err)
 		suite.Equal([]bool{true, false}, isSubscriberCol.(*BoolColumn).Data())
 
-		ageCol, err := df.GetColumn("Age")
+		ageCol, err := df.Column("Age")
 		suite.Require().NoError(err)
 		suite.Equal(ageCol.(*Int64Column).Data(), []int64{18, 36})
 
-		loyaltyPointsCol, err := df.GetColumn("LoyaltyPoints")
+		loyaltyPointsCol, err := df.Column("LoyaltyPoints")
 		suite.Require().NoError(err)
 		suite.Equal(
 			loyaltyPointsCol.(*Float64Column).Data(), []float64{32.8, 0.0},
 		)
 
-		weightCol, err := df.GetColumn("Weight")
+		weightCol, err := df.Column("Weight")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[]float32{80.5, 62.25},
 			weightCol.(*Float32Column).Data(),
 		)
 
-		signupDateCol, err := df.GetColumn("SignupDate")
+		signupDateCol, err := df.Column("SignupDate")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[]time.Time{signupBob, signupAlice},
 			signupDateCol.(*DateColumn).Data(),
 		)
 
-		tagsCol, err := df.GetColumn("Tags")
+		tagsCol, err := df.Column("Tags")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[][]int64{{1, 2}, {3}},
 			tagsCol.(*ListInt64Column).Data(),
 		)
 
-		scoresCol, err := df.GetColumn("Scores")
+		scoresCol, err := df.Column("Scores")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[][]float64{{9.5, 8.0}, {7.25}},
 			scoresCol.(*ListFloat64Column).Data(),
 		)
 
-		ratiosCol, err := df.GetColumn("Ratios")
+		ratiosCol, err := df.Column("Ratios")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[][]float32{{0.1}, {0.2, 0.3}},
 			ratiosCol.(*ListFloat32Column).Data(),
 		)
 
-		nicknamesCol, err := df.GetColumn("Nicknames")
+		nicknamesCol, err := df.Column("Nicknames")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[][]string{{"Bobby"}, {"Al", "Ally"}},
 			nicknamesCol.(*ListStringColumn).Data(),
 		)
 
-		flagsCol, err := df.GetColumn("Flags")
+		flagsCol, err := df.Column("Flags")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[][]bool{{true, false}, {false}},
 			flagsCol.(*ListBoolColumn).Data(),
 		)
 
-		visitDatesCol, err := df.GetColumn("VisitDates")
+		visitDatesCol, err := df.Column("VisitDates")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[][]time.Time{{visitBob}, {visitAlice, visitBob}},
@@ -212,13 +212,13 @@ func (suite *structSuite) TestFromStructList() {
 		suite.Require().NoError(err)
 		suite.Require().Equal(2, df.NumRows())
 
-		nameCol, err := df.GetColumn("Name")
+		nameCol, err := df.Column("Name")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[]string{"Bob", "Alice"}, nameCol.(*StringColumn).Data(),
 		)
 
-		_, err = df.GetColumn("age")
+		_, err = df.Column("age")
 		suite.Require().Error(err)
 	})
 
@@ -240,7 +240,7 @@ func (suite *structSuite) TestFromStructList() {
 		suite.Require().NoError(err)
 		suite.Require().Equal(2, df.NumRows())
 
-		idCol, err := df.GetColumn("ID")
+		idCol, err := df.Column("ID")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[]int64{1, 2}, idCol.(*Int64Column).Data(),
@@ -261,13 +261,13 @@ func (suite *structSuite) TestFromStructList() {
 
 		suite.Require().NoError(err)
 
-		titleCol, err := df.GetColumn("title")
+		titleCol, err := df.Column("title")
 		suite.Require().NoError(err)
 		suite.Equal(
 			[]string{"Bob"}, titleCol.(*StringColumn).Data(),
 		)
 
-		_, err = df.GetColumn("Password")
+		_, err = df.Column("Password")
 		suite.Require().Error(err)
 	})
 }

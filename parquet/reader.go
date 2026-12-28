@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/julien-antigny/gframe"
-	"github.com/julien-antigny/gframe/internal/bitmap"
 	"github.com/julien-antigny/gframe/lazy"
 	"github.com/julien-antigny/gframe/parquet/internal"
 
@@ -219,10 +218,22 @@ type colBuf struct {
 	floats32 []float32
 	bools    []bool
 	dates    []time.Time
-	valid    bitmap.Bitmap // built directly as rows are read, one bit per row
-	hasNulls bool
+	valid    []bool        // nil until the first null, then one entry per row
+	rows     int           // capacity in rows, the size of valid
 	count    int           // rows appended so far, i.e. the next index into valid
 	intern   *stringIntern // non-nil for string columns
+}
+
+// setNull marks the current row as null.
+// It creates valid at the first null, with every earlier row valid.
+func (b *colBuf) setNull() {
+	if b.valid == nil {
+		b.valid = make([]bool, b.rows)
+		for i := range b.valid {
+			b.valid[i] = true
+		}
+	}
+	b.valid[b.count] = false
 }
 
 // allocBufs creates one colBuf per leaf, with capacity for n rows.
@@ -233,9 +244,7 @@ func allocBufs(leaves []leafMeta, n int) []colBuf {
 		if leaf.dt == internal.DtSkip {
 			continue
 		}
-		// Most rows are not null, so start with all bits set.
-		// readColumnChunk then only clears the bits of null rows.
-		bufs[i].valid = bitmap.Full(n)
+		bufs[i].rows = n
 		switch leaf.dt {
 		case internal.DtString:
 			bufs[i].strs = make([]string, 0, n)
@@ -358,8 +367,7 @@ func readColumnChunk(
 			for _, v := range vals[:nn] {
 				isNull := v.IsNull()
 				if isNull {
-					buf.hasNulls = true
-					buf.valid.Clear(buf.count)
+					buf.setNull()
 				}
 
 				switch leaf.dt {
@@ -437,37 +445,62 @@ func buildDataFrame(leaves []leafMeta, bufs []colBuf) (*gframe.DataFrame, error)
 			continue
 		}
 		buf := bufs[i]
-		var col gframe.Column
+		var (
+			col gframe.Column
+			err error
+		)
 		switch leaf.dt {
 		case internal.DtString:
-			col = gframe.StringColFromBitmap(
-				leaf.name, buf.strs, buf.valid, buf.hasNulls,
+			col, err = newColumn(
+				leaf.name, buf.strs, buf.valid,
+				gframe.StringCol, gframe.StringColNullable,
 			)
 		case internal.DtInt64:
-			col = gframe.Int64ColFromBitmap(
-				leaf.name, buf.ints, buf.valid, buf.hasNulls,
+			col, err = newColumn(
+				leaf.name, buf.ints, buf.valid,
+				gframe.Int64Col, gframe.Int64ColNullable,
 			)
 		case internal.DtFloat64:
-			col = gframe.Float64ColFromBitmap(
-				leaf.name, buf.floats, buf.valid, buf.hasNulls,
+			col, err = newColumn(
+				leaf.name, buf.floats, buf.valid,
+				gframe.Float64Col, gframe.Float64ColNullable,
 			)
 		case internal.DtFloat32:
-			col = gframe.Float32ColFromBitmap(
-				leaf.name, buf.floats32, buf.valid, buf.hasNulls,
+			col, err = newColumn(
+				leaf.name, buf.floats32, buf.valid,
+				gframe.Float32Col, gframe.Float32ColNullable,
 			)
 		case internal.DtBool:
-			col = gframe.BoolColFromBitmap(
-				leaf.name, buf.bools, buf.valid, buf.hasNulls,
+			col, err = newColumn(
+				leaf.name, buf.bools, buf.valid,
+				gframe.BoolCol, gframe.BoolColNullable,
 			)
 		case internal.DtDate:
-			col = gframe.DateColFromBitmap(
-				leaf.name, buf.dates, buf.valid, buf.hasNulls,
+			col, err = newColumn(
+				leaf.name, buf.dates, buf.valid,
+				gframe.DateCol, gframe.DateColNullable,
 			)
+		}
+		if err != nil {
+			return nil, err
 		}
 		cols = append(cols, col)
 	}
 
 	return gframe.New(cols...)
+}
+
+// newColumn builds a column with the public constructors:
+// plain if the column has no null, nullable otherwise.
+func newColumn[T any](
+	name string, data []T, valid []bool,
+	plain func(string, []T) gframe.Column,
+	nullable func(string, []T, []bool) (gframe.Column, error),
+) (gframe.Column, error) {
+	if valid == nil {
+		return plain(name, data), nil
+	}
+	return nullable(name, data, valid[:len(data)])
 }
 
 // applyProjection marks every leaf that is not in want as internal.DtSkip.

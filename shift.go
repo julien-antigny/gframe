@@ -6,19 +6,19 @@ import "fmt"
 // If n > 0 (lag), the first n rows are null.
 // If n < 0 (lead), the last abs(n) rows are null.
 // If n = 0, it returns a nullable copy of col.
-func Shift(col Column, n int, newColName string) (Column, error) {
+func Shift(name string, col Column, n int) (Column, error) {
 	indices := make([]int, col.Len())
 	for i := range indices {
 		indices[i] = i
 	}
-	return shiftByGroups(col, n, newColName, [][]int{indices}, col.Len())
+	return shiftByGroups(col, n, name, [][]int{indices}, col.Len())
 }
 
 // ShiftOver is like Shift but works within each group of groupCol.
 // Values never move from one group to another.
 // The row order does not change.
 func ShiftOver(
-	col Column, n int, newColName string, groupCol Column,
+	name string, col Column, n int, groupCol Column,
 ) (Column, error) {
 	if col.Len() != groupCol.Len() {
 		return nil, fmt.Errorf(
@@ -27,7 +27,7 @@ func ShiftOver(
 		)
 	}
 	groups := buildShiftGroups(groupCol)
-	return shiftByGroups(col, n, newColName, groups, col.Len())
+	return shiftByGroups(col, n, name, groups, col.Len())
 }
 
 // buildShiftGroups returns the row indices of each group of groupCol.

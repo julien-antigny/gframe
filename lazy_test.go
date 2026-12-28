@@ -228,14 +228,14 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 		suite.Require().NoError(err)
 
-		suite.Equal([]string{"b", "a"}, res.Cols())
+		suite.Equal([]string{"b", "a"}, res.Columns())
 		suite.Equal(
 			[]int64{10, 20, 30, 40},
-			Must(res.GetColumn("b")).(*Int64Column).Data(),
+			Must(res.Column("b")).(*Int64Column).Data(),
 		)
 		suite.Equal(
 			[]int64{1, 2, 3, 4},
-			Must(res.GetColumn("a")).(*Int64Column).Data(),
+			Must(res.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -253,14 +253,14 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 		suite.Require().NoError(err)
 
-		suite.Equal([]string{"a", "b"}, res.Cols())
+		suite.Equal([]string{"a", "b"}, res.Columns())
 		suite.Equal(
 			[]int64{3, 4},
-			Must(res.GetColumn("a")).(*Int64Column).Data(),
+			Must(res.Column("a")).(*Int64Column).Data(),
 		)
 		suite.Equal(
 			[]int64{30, 40},
-			Must(res.GetColumn("b")).(*Int64Column).Data(),
+			Must(res.Column("b")).(*Int64Column).Data(),
 		)
 	})
 
@@ -292,7 +292,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"a", "b"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b"}, result.Columns())
 		suite.True(src.scanLimitCalled)
 		suite.False(src.scanCalled)
 	})
@@ -313,7 +313,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"a", "b"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b"}, result.Columns())
 		suite.True(src.scanCalled)
 	})
 
@@ -332,7 +332,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.Equal([]string{"a"}, result.Cols())
+		suite.Equal([]string{"a"}, result.Columns())
 		suite.True(src.scanLimitCalled)
 		suite.False(src.scanCalled)
 	})
@@ -358,7 +358,7 @@ func (suite *lazySuite) TestCollect() {
 		)
 		suite.Equal(
 			[]int64{3, 4},
-			Must(result.GetColumn("a")).(*Int64Column).Data(),
+			Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -378,7 +378,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.True(src.scanCalled)
 		suite.Equal(
 			[]int64{3, 4},
-			Must(result.GetColumn("a")).(*Int64Column).Data(),
+			Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -397,9 +397,9 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.ElementsMatch([]string{"a", "b", "c"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b", "c"}, result.Columns())
 		suite.Equal(
-			[]int64{3, 4}, Must(result.GetColumn("a")).(*Int64Column).Data(),
+			[]int64{3, 4}, Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -415,7 +415,7 @@ func (suite *lazySuite) TestCollect() {
 		result, err := NewLazyFrame(src).Collect()
 
 		suite.Require().NoError(err)
-		suite.ElementsMatch([]string{"a", "b"}, result.Cols())
+		suite.ElementsMatch([]string{"a", "b"}, result.Columns())
 	})
 
 	suite.Run("select with no columns returns zero columns", func() {
@@ -431,7 +431,7 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 
 		suite.Require().NoError(err)
-		suite.Empty(result.Cols())
+		suite.Empty(result.Columns())
 	})
 
 	suite.Run("filter after select still pushes through to scan", func() {
@@ -451,7 +451,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.Require().NoError(err)
 		suite.True(src.scanRangeCalled)
 		suite.Equal(
-			[]int64{3, 4}, Must(result.GetColumn("a")).(*Int64Column).Data(),
+			[]int64{3, 4}, Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -472,7 +472,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.Require().NoError(err)
 		suite.True(src.scanLimitCalled)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"k", "sum", "n"}, result.Cols())
+		suite.ElementsMatch([]string{"k", "sum", "n"}, result.Columns())
 	})
 
 	suite.Run("group by zero chunks falls back without LimitedScanSource", func() {
@@ -492,7 +492,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.Require().NoError(err)
 		suite.True(src.scanCalled)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"k", "sum"}, result.Cols())
+		suite.ElementsMatch([]string{"k", "sum"}, result.Columns())
 	})
 
 	suite.Run("group by zero chunks with filter between scan and group by", func() {
@@ -512,7 +512,7 @@ func (suite *lazySuite) TestCollect() {
 
 		suite.Require().NoError(err)
 		suite.Equal(0, result.NumRows())
-		suite.ElementsMatch([]string{"k", "sum"}, result.Cols())
+		suite.ElementsMatch([]string{"k", "sum"}, result.Columns())
 	})
 
 	suite.Run("filter arithmetic sub-expression", func() {
@@ -536,7 +536,7 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 		suite.Require().NoError(err)
 		suite.Equal(
-			[]int64{3, 4}, Must(result.GetColumn("a")).(*Int64Column).Data(),
+			[]int64{3, 4}, Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 }
@@ -567,7 +567,7 @@ func (suite *lazySuite) TestCollectChunks() {
 		suite.False(src.scanCalled)
 		suite.Equal(1, calls)
 		suite.Equal(0, got.NumRows())
-		suite.Equal([]string{"a", "b"}, got.Cols())
+		suite.Equal([]string{"a", "b"}, got.Columns())
 	})
 
 	suite.Run("zero chunks falls back without LimitedScanSource", func() {
@@ -591,7 +591,7 @@ func (suite *lazySuite) TestCollectChunks() {
 		suite.True(src.scanCalled)
 		suite.Equal(1, calls)
 		suite.Equal(0, got.NumRows())
-		suite.Equal([]string{"a"}, got.Cols())
+		suite.Equal([]string{"a"}, got.Columns())
 	})
 }
 
@@ -792,6 +792,53 @@ func (suite *lazySuite) TestEvalExprArithmetic() {
 
 		_, err := evalExpr(lazy.Col("a").Neg(), df)
 		suite.Require().Error(err)
+	})
+}
+
+func (suite *lazySuite) TestLimit() {
+	df := Must(New(Int64Col("v", []int64{1, 2, 3, 4})))
+
+	suite.Run("keeps the first n rows", func() {
+		got, err := df.Lazy().Limit(2).Collect()
+		suite.Require().NoError(err)
+
+		want := Must(New(Int64Col("v", []int64{1, 2})))
+		suite.True(want.Equal(got), "got:\n%v", got)
+	})
+
+	suite.Run("keeps every row if n is larger", func() {
+		got, err := df.Lazy().Limit(10).Collect()
+		suite.Require().NoError(err)
+		suite.True(df.Equal(got), "got:\n%v", got)
+	})
+
+	suite.Run("applies after the filter", func() {
+		got, err := df.
+			Lazy().
+			Filter(lazy.Col("v").Gt(lazy.Lit(int64(1)))).
+			Limit(2).
+			Collect()
+		suite.Require().NoError(err)
+
+		want := Must(New(Int64Col("v", []int64{2, 3})))
+		suite.True(want.Equal(got), "got:\n%v", got)
+	})
+
+	suite.Run("reads only n rows from a limited source", func() {
+		src := &limitedSource{df: df}
+
+		got, err := NewLazyFrame(src).Limit(0).Collect()
+		suite.Require().NoError(err)
+
+		suite.True(src.scanLimitCalled)
+		suite.False(src.scanCalled)
+		suite.Equal(0, got.NumRows())
+		suite.Equal([]string{"v"}, got.Columns())
+	})
+
+	suite.Run("rejects a negative limit", func() {
+		_, err := df.Lazy().Limit(-1).Collect()
+		suite.Require().EqualError(err, "lazy: negative limit -1")
 	})
 }
 

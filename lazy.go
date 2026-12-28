@@ -76,6 +76,18 @@ func (l *LazyFrame) Select(cols ...string) *LazyFrame {
 	}
 }
 
+// Limit keeps the first n rows.
+// Right after a scan, it reads only n rows from the source.
+// Limit(0) reads no rows: it is useful to get the schema.
+func (l *LazyFrame) Limit(n int) *LazyFrame {
+	return &LazyFrame{
+		plan: lazy.LimitPlan{
+			Input: l.plan,
+			N:     n,
+		},
+	}
+}
+
 // LazyGroupedFrame is the result of LazyFrame.GroupBy.
 type LazyGroupedFrame struct {
 	input lazy.LogicalPlan
@@ -366,7 +378,7 @@ func evalExpr(e lazy.Expr, df *DataFrame) (Column, error) {
 	case lazy.ExprBuilder:
 		return evalExpr(node.Unwrap(), df)
 	case lazy.ColumnExpr:
-		return df.GetColumn(node.Name)
+		return df.Column(node.Name)
 	case lazy.BinaryExpr:
 		left, err := evalExpr(node.Left, df)
 		if err != nil {
@@ -548,6 +560,30 @@ func requiredColumnsSlice(root lazy.LogicalPlan) ([]string, error) {
 		cols = append(cols, col)
 	}
 	return cols, nil
+}
+
+// execLimit runs a LimitPlan. Right after a scan, it asks the source
+// for n rows only. Otherwise, it runs the input and keeps n rows.
+func execLimit(node lazy.LimitPlan, root lazy.LogicalPlan) (*DataFrame, error) {
+	if node.N < 0 {
+		return nil, fmt.Errorf("lazy: negative limit %d", node.N)
+	}
+
+	if scan, ok := node.Input.(lazy.ScanPlan); ok {
+		if src, ok := scan.Source.(LimitedScanSource); ok {
+			cols, err := requiredColumnsSlice(root)
+			if err != nil {
+				return nil, err
+			}
+			return src.ScanLimit(cols, node.N)
+		}
+	}
+
+	input, err := execPlan(node.Input, root)
+	if err != nil {
+		return nil, err
+	}
+	return input.Slice(0, min(node.N, input.NumRows()))
 }
 
 // execFilterInput runs the input of a FilterPlan.
@@ -803,6 +839,9 @@ func execPlan(plan, root lazy.LogicalPlan) (*DataFrame, error) {
 			return nil, err
 		}
 		return input.GroupBy(node.By...).Agg(aggs...)
+
+	case lazy.LimitPlan:
+		return execLimit(node, root)
 
 	default:
 		return nil, fmt.Errorf("lazy: unsupported plan node %T", plan)

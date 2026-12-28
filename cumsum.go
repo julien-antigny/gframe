@@ -5,7 +5,7 @@ import "fmt"
 // CumSum returns a new nullable column with the cumulative sum of col.
 // Nulls stay null and do not change the running sum.
 // Supported types: int64, float64, float32, bool (true counts as 1).
-func CumSum(col Column, name string) (Column, error) {
+func CumSum(name string, col Column) (Column, error) {
 	indices := make([]int, col.Len())
 	for i := range indices {
 		indices[i] = i
@@ -16,7 +16,9 @@ func CumSum(col Column, name string) (Column, error) {
 // CumSumOver returns a new nullable column with the cumulative sum of col
 // within each group of groupCol. The sum restarts at zero for each group.
 // The row order does not change.
-func CumSumOver(col Column, name string, groupCol Column) (Column, error) {
+func CumSumOver(
+	name string, col, groupCol Column,
+) (Column, error) {
 	if col.Len() != groupCol.Len() {
 		return nil, fmt.Errorf(
 			"cumsum: col and groupCol must have the same length (%d vs %d)",

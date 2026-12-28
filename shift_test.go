@@ -14,7 +14,7 @@ type shiftSuite struct {
 func (s *shiftSuite) Test_Shift_Lag() {
 	col := gframe.Int64Col("v", []int64{10, 20, 30, 40})
 
-	res, err := gframe.Shift(col, 1, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 1)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Int64Column)
@@ -25,7 +25,7 @@ func (s *shiftSuite) Test_Shift_Lag() {
 func (s *shiftSuite) Test_Shift_Lead() {
 	col := gframe.Int64Col("v", []int64{10, 20, 30, 40})
 
-	res, err := gframe.Shift(col, -1, col.Name())
+	res, err := gframe.Shift(col.Name(), col, -1)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Int64Column)
@@ -36,7 +36,7 @@ func (s *shiftSuite) Test_Shift_Lead() {
 func (s *shiftSuite) Test_Shift_Zero() {
 	col := gframe.Int64Col("v", []int64{10, 20, 30})
 
-	res, err := gframe.Shift(col, 0, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 0)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Int64Column)
@@ -49,7 +49,7 @@ func (s *shiftSuite) Test_Shift_Zero() {
 func (s *shiftSuite) Test_Shift_ExceedsLength() {
 	col := gframe.Int64Col("v", []int64{10, 20, 30})
 
-	res, err := gframe.Shift(col, 5, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 5)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Int64Column)
@@ -64,7 +64,7 @@ func (s *shiftSuite) Test_Shift_PreservesNullSource() {
 		[]bool{true, false, true},
 	))
 
-	res, err := gframe.Shift(col, 1, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 1)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Int64Column)
@@ -77,7 +77,7 @@ func (s *shiftSuite) Test_Shift_PreservesNullSource() {
 func (s *shiftSuite) Test_Shift_Float64() {
 	col := gframe.Float64Col("v", []float64{1.0, 2.0, 3.0})
 
-	res, err := gframe.Shift(col, 1, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 1)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Float64Column)
@@ -89,7 +89,7 @@ func (s *shiftSuite) Test_Shift_Float64() {
 func (s *shiftSuite) Test_Shift_Float32() {
 	col := gframe.Float32Col("v", []float32{1.0, 2.0, 3.0})
 
-	res, err := gframe.Shift(col, 1, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 1)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Float32Column)
@@ -101,7 +101,7 @@ func (s *shiftSuite) Test_Shift_Float32() {
 func (s *shiftSuite) Test_Shift_ListInt64() {
 	col := gframe.ListInt64Col("v", [][]int64{{1}, {2, 3}, {4}})
 
-	res, err := gframe.Shift(col, 1, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 1)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.ListInt64Column)
@@ -113,7 +113,7 @@ func (s *shiftSuite) Test_Shift_ListInt64() {
 func (s *shiftSuite) Test_Shift_ListString() {
 	col := gframe.ListStringCol("v", [][]string{{"a"}, {"b", "c"}, {"d"}})
 
-	res, err := gframe.Shift(col, 1, col.Name())
+	res, err := gframe.Shift(col.Name(), col, 1)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.ListStringColumn)
@@ -126,7 +126,7 @@ func (s *shiftSuite) Test_ShiftOver_ListInt64_ResetsPerGroup() {
 	col := gframe.ListInt64Col("v", [][]int64{{1}, {2}, {3}, {4}, {5}})
 	groupCol := gframe.StringCol("g", []string{"A", "A", "A", "B", "B"})
 
-	res, err := gframe.ShiftOver(col, 1, col.Name(), groupCol)
+	res, err := gframe.ShiftOver(col.Name(), col, 1, groupCol)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.ListInt64Column)
@@ -145,7 +145,7 @@ func (s *shiftSuite) Test_ShiftOver_GroupBoundariesAreNull() {
 	col := gframe.Int64Col("v", []int64{10, 20, 30, 40, 50})
 	groupCol := gframe.StringCol("g", []string{"A", "A", "A", "B", "B"})
 
-	res, err := gframe.ShiftOver(col, 1, col.Name(), groupCol)
+	res, err := gframe.ShiftOver(col.Name(), col, 1, groupCol)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Int64Column)
@@ -163,7 +163,7 @@ func (s *shiftSuite) Test_ShiftOver_PreservesOriginalOrder() {
 	col := gframe.Int64Col("v", []int64{1, 2, 3, 4, 5, 6})
 	groupCol := gframe.StringCol("g", []string{"A", "B", "A", "B", "A", "B"})
 
-	res, err := gframe.ShiftOver(col, 1, col.Name(), groupCol)
+	res, err := gframe.ShiftOver(col.Name(), col, 1, groupCol)
 	s.Require().NoError(err)
 
 	c := res.(*gframe.Int64Column)
@@ -181,7 +181,7 @@ func (s *shiftSuite) Test_ShiftOver_LengthMismatch() {
 	col := gframe.Int64Col("v", []int64{1, 2, 3})
 	groupCol := gframe.StringCol("g", []string{"A", "B"})
 
-	_, err := gframe.ShiftOver(col, 1, col.Name(), groupCol)
+	_, err := gframe.ShiftOver(col.Name(), col, 1, groupCol)
 	s.Error(err)
 }
 

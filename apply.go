@@ -21,7 +21,7 @@ type typedDataSource[T any] interface {
 //
 // In and Out must be one of: int64, float64, string, bool, time.Time.
 func Apply[In, Out any](
-	col Column, name string, f func(In) (Out, error),
+	name string, col Column, f func(In) (Out, error),
 ) (Column, error) {
 	src, ok := col.(typedDataSource[In])
 	if !ok {
@@ -56,7 +56,7 @@ func Apply[In, Out any](
 // If f returns an error, the row gets the value def.
 // Null values stay null and f is not called for them.
 func ApplyOr[In, Out any](
-	col Column, name string, def Out, f func(In) (Out, error),
+	name string, col Column, def Out, f func(In) (Out, error),
 ) (Column, error) {
 	src, ok := col.(typedDataSource[In])
 	if !ok {
@@ -92,7 +92,7 @@ func ApplyOr[In, Out any](
 // If f returns an error, the row is null.
 // Null values stay null and f is not called for them.
 func ApplyOrNull[In, Out any](
-	col Column, name string, f func(In) (Out, error),
+	name string, col Column, f func(In) (Out, error),
 ) (Column, error) {
 	src, ok := col.(typedDataSource[In])
 	if !ok {
@@ -128,7 +128,7 @@ func ApplyOrNull[In, Out any](
 // If either value is null, the result is null.
 // If f returns an error, Apply2 stops and returns that error.
 func Apply2[In1, In2, Out any](
-	col1, col2 Column, name string, f func(In1, In2) (Out, error),
+	name string, col1, col2 Column, f func(In1, In2) (Out, error),
 ) (Column, error) {
 	src1, src2, n, err := setupApply2[In1, In2](col1, col2)
 	if err != nil {
@@ -157,7 +157,7 @@ func Apply2[In1, In2, Out any](
 // If either value is null, the result is null.
 // If f returns an error, the row gets the value def.
 func Apply2Or[In1, In2, Out any](
-	col1, col2 Column, name string, def Out, f func(In1, In2) (Out, error),
+	name string, col1, col2 Column, def Out, f func(In1, In2) (Out, error),
 ) (Column, error) {
 	src1, src2, n, err := setupApply2[In1, In2](col1, col2)
 	if err != nil {
@@ -188,7 +188,7 @@ func Apply2Or[In1, In2, Out any](
 // If either value is null, the result is null.
 // If f returns an error, the row is null.
 func Apply2OrNull[In1, In2, Out any](
-	col1, col2 Column, name string, f func(In1, In2) (Out, error),
+	name string, col1, col2 Column, f func(In1, In2) (Out, error),
 ) (Column, error) {
 	src1, src2, n, err := setupApply2[In1, In2](col1, col2)
 	if err != nil {
@@ -252,15 +252,15 @@ func buildColumn[T any](
 ) (Column, error) {
 	switch d := any(data).(type) {
 	case []int64:
-		return Int64ColFromBitmap(name, d, valid, hasNulls), nil
+		return int64ColFromBitmap(name, d, valid, hasNulls), nil
 	case []float64:
-		return Float64ColFromBitmap(name, d, valid, hasNulls), nil
+		return float64ColFromBitmap(name, d, valid, hasNulls), nil
 	case []string:
-		return StringColFromBitmap(name, d, valid, hasNulls), nil
+		return stringColFromBitmap(name, d, valid, hasNulls), nil
 	case []bool:
-		return BoolColFromBitmap(name, d, valid, hasNulls), nil
+		return boolColFromBitmap(name, d, valid, hasNulls), nil
 	case []time.Time:
-		return DateColFromBitmap(name, d, valid, hasNulls), nil
+		return dateColFromBitmap(name, d, valid, hasNulls), nil
 	default:
 		return nil, fmt.Errorf("apply: unsupported output type %T", *new(T))
 	}
