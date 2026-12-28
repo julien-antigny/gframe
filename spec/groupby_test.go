@@ -40,32 +40,34 @@ func (s *groupbySuite) Test_R1_GroupsKeepOrderOfFirstAppearance() {
 
 	sum := gframe.SumAgg("amount", "total")
 
-	s.AssertAllEqual(expected, map[string]*gframe.DataFrame{
-		"classic": gframe.Must(
-			input.
-				GroupBy("city").
-				Agg(sum),
-		),
-		"pipeline": gframe.Must(
-			input.
-				Pipe().
-				GroupByAgg([]string{"city"}, sum).
-				Result(),
-		),
-		"lazy": gframe.Must(
-			input.
-				Lazy().
-				GroupBy("city").
-				Agg(sum).
-				Collect(),
-		),
-		"lazy parquet": gframe.Must(
-			s.ParquetFile(input).
-				GroupBy("city").
-				Agg(sum).
-				Collect(),
-		),
-	})
+	classic, err := input.
+		GroupBy("city").
+		Agg(sum)
+	s.Require().NoError(err)
+
+	pipeline, err := input.
+		Pipe().
+		GroupByAgg([]string{"city"}, sum).
+		Result()
+	s.Require().NoError(err)
+
+	lazy, err := input.
+		Lazy().
+		GroupBy("city").
+		Agg(sum).
+		Collect()
+	s.Require().NoError(err)
+
+	parquet, err := s.ParquetFile(input).
+		GroupBy("city").
+		Agg(sum).
+		Collect()
+	s.Require().NoError(err)
+
+	s.AssertDataFrameEqual(expected, classic, "classic")
+	s.AssertDataFrameEqual(expected, pipeline, "pipeline")
+	s.AssertDataFrameEqual(expected, lazy, "lazy")
+	s.AssertDataFrameEqual(expected, parquet, "parquet")
 }
 
 func (s *groupbySuite) Test_R2_R3_NullInt64KeyIsNotZero() {
@@ -84,32 +86,34 @@ func (s *groupbySuite) Test_R2_R3_NullInt64KeyIsNotZero() {
 
 	sum := gframe.SumAgg("amount", "total")
 
-	s.AssertAllEqual(expected, map[string]*gframe.DataFrame{
-		"classic": gframe.Must(
-			input.
-				GroupBy("customer_id").
-				Agg(sum),
-		),
-		"pipeline": gframe.Must(
-			input.
-				Pipe().
-				GroupByAgg([]string{"customer_id"}, sum).
-				Result(),
-		),
-		"lazy": gframe.Must(
-			input.
-				Lazy().
-				GroupBy("customer_id").
-				Agg(sum).
-				Collect(),
-		),
-		"lazy parquet": gframe.Must(
-			s.ParquetFile(input).
-				GroupBy("customer_id").
-				Agg(sum).
-				Collect(),
-		),
-	})
+	classic, err := input.
+		GroupBy("customer_id").
+		Agg(sum)
+	s.Require().NoError(err)
+
+	pipeline, err := input.
+		Pipe().
+		GroupByAgg([]string{"customer_id"}, sum).
+		Result()
+	s.Require().NoError(err)
+
+	lazy, err := input.
+		Lazy().
+		GroupBy("customer_id").
+		Agg(sum).
+		Collect()
+	s.Require().NoError(err)
+
+	parquet, err := s.ParquetFile(input).
+		GroupBy("customer_id").
+		Agg(sum).
+		Collect()
+	s.Require().NoError(err)
+
+	s.AssertDataFrameEqual(expected, classic, "classic")
+	s.AssertDataFrameEqual(expected, pipeline, "pipeline")
+	s.AssertDataFrameEqual(expected, lazy, "lazy")
+	s.AssertDataFrameEqual(expected, parquet, "parquet")
 }
 
 func (s *groupbySuite) Test_R2_R3_NullStringKeyIsNotEmptyString() {
@@ -128,32 +132,34 @@ func (s *groupbySuite) Test_R2_R3_NullStringKeyIsNotEmptyString() {
 
 	sum := gframe.SumAgg("amount", "total")
 
-	s.AssertAllEqual(expected, map[string]*gframe.DataFrame{
-		"classic": gframe.Must(
-			input.
-				GroupBy("city").
-				Agg(sum),
-		),
-		"pipeline": gframe.Must(
-			input.
-				Pipe().
-				GroupByAgg([]string{"city"}, sum).
-				Result(),
-		),
-		"lazy": gframe.Must(
-			input.
-				Lazy().
-				GroupBy("city").
-				Agg(sum).
-				Collect(),
-		),
-		"lazy parquet": gframe.Must(
-			s.ParquetFile(input).
-				GroupBy("city").
-				Agg(sum).
-				Collect(),
-		),
-	})
+	classic, err := input.
+		GroupBy("city").
+		Agg(sum)
+	s.Require().NoError(err)
+
+	pipeline, err := input.
+		Pipe().
+		GroupByAgg([]string{"city"}, sum).
+		Result()
+	s.Require().NoError(err)
+
+	lazy, err := input.
+		Lazy().
+		GroupBy("city").
+		Agg(sum).
+		Collect()
+	s.Require().NoError(err)
+
+	parquet, err := s.ParquetFile(input).
+		GroupBy("city").
+		Agg(sum).
+		Collect()
+	s.Require().NoError(err)
+
+	s.AssertDataFrameEqual(expected, classic, "classic")
+	s.AssertDataFrameEqual(expected, pipeline, "pipeline")
+	s.AssertDataFrameEqual(expected, lazy, "lazy")
+	s.AssertDataFrameEqual(expected, parquet, "parquet")
 }
 
 func TestGroupBy(t *testing.T) {

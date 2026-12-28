@@ -1,21 +1,15 @@
 package internal
 
 import (
-	"maps"
-	"slices"
-
 	"github.com/julien-antigny/gframe"
 )
 
-// AssertAllEqual checks that each result equals expected.
-// results maps the name of each API to its result.
-// It reports every API that differs, in name order.
-func (s *Suite) AssertAllEqual(
-	expected *gframe.DataFrame, results map[string]*gframe.DataFrame,
+// AssertDataFrameEqual checks that result equals expected.
+// title names the API under test in the failure message.
+func (s *Suite) AssertDataFrameEqual(
+	expected, result *gframe.DataFrame, title string,
 ) {
-	for _, api := range slices.Sorted(maps.Keys(results)) {
-		got := results[api]
-		s.True(expected.Equal(got),
-			"%s\nexpected:\n%v\ngot:\n%v", api, expected, got)
-	}
+	s.True(expected.Equal(result),
+		"%s\nexpected:\n%v\ngot:\n%v", title, expected, result,
+	)
 }
