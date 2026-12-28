@@ -2,7 +2,6 @@ package gframe
 
 import (
 	"fmt"
-	"time"
 )
 
 // JoinType controls which rows appear in the result of a Join.
@@ -28,10 +27,15 @@ func BenchBuildHash(col Column) map[string][]int {
 }
 
 // buildHash maps each key of col to the indices of the rows that have it.
+// Rows with a null key are left out: a null key matches no row.
 func buildHash(col Column) map[string][]int {
 	hash := make(map[string][]int, col.Len())
 
 	for i := range col.Len() {
+		if col.IsNull(i) {
+			continue
+		}
+
 		k := keyOf(col, i)
 		hash[k] = append(hash[k], i)
 	}
@@ -52,7 +56,14 @@ func probe(leftCol, rightCol Column, hash map[string][]int, jt JoinType) []pair 
 	}
 
 	for i := range leftCol.Len() {
-		rightIdxs, found := hash[keyOf(leftCol, i)]
+		// A null key matches no row, not even a null key.
+		var rightIdxs []int
+
+		found := false
+		if !leftCol.IsNull(i) {
+			rightIdxs, found = hash[keyOf(leftCol, i)]
+		}
+
 		if found {
 			for _, r := range rightIdxs {
 				pairs = append(pairs, pair{i, r})
@@ -98,29 +109,24 @@ func (left *DataFrame) Join(
 	hash := buildHash(rightCol)
 	pairs := probe(leftCol, rightCol, hash, jt)
 
-	return assembleResult(left, right, pairs, on, jt)
+	return assembleResult(left, right, pairs, on)
 }
 
 // assembleResult builds the output DataFrame from pairs.
 // The left columns come first, then the right columns without the key.
-// Columns that can have unmatched rows are nullable.
 func assembleResult(
-	left, right *DataFrame, pairs []pair, on string, jt JoinType,
+	left, right *DataFrame, pairs []pair, on string,
 ) (*DataFrame, error) {
-	leftNullable := jt == RightJoin || jt == FullOuter
-	rightNullable := jt == LeftJoin || jt == FullOuter
-	n := len(pairs)
-
 	cols := make([]Column, 0, left.NumCols()+right.NumCols()-1)
 
 	for _, name := range left.Cols() {
 		src := Must(left.GetColumn(name))
 		if name == on {
-			// Key column: use the left key, or the right key if there is no left row.
-			rightSrc, _ := right.GetColumn(on)
-			cols = append(cols, gatherKeyCol(src, rightSrc, pairs, n))
+			// Key column: the left key, or the right key if no left row.
+			rightSrc := Must(right.GetColumn(on))
+			cols = append(cols, gatherKeyCol(src, rightSrc, pairs))
 		} else {
-			cols = append(cols, gatherCol(src, pairs, true, leftNullable, n))
+			cols = append(cols, gatherCol(src, pairs, true))
 		}
 	}
 
@@ -129,96 +135,37 @@ func assembleResult(
 			continue
 		}
 		src := Must(right.GetColumn(name))
-		cols = append(cols, gatherCol(src, pairs, false, rightNullable, n))
+		cols = append(cols, gatherCol(src, pairs, false))
 	}
 
 	return New(cols...)
 }
 
 // gatherKeyCol builds the key column.
-// It uses the left value, or the right value if there is no left row.
-func gatherKeyCol(left, right Column, pairs []pair, n int) Column {
+// It uses the left key, or the right key if there is no left row.
+// A null key stays null.
+func gatherKeyCol(left, right Column, pairs []pair) Column {
 	switch lc := left.(type) {
 	case *Int64Column:
-		rc := right.(*Int64Column)
-		data := make([]int64, n)
-
-		for i, p := range pairs {
-			if p.left >= 0 {
-				data[i] = lc.data[p.left]
-			} else {
-				data[i] = rc.data[p.right]
-			}
-		}
-
-		return Int64Col(lc.name, data)
-
+		return gatherKeyTyped(
+			&lc.typedCol,
+			&right.(*Int64Column).typedCol, pairs, Int64ColNullable,
+		)
 	case *Float64Column:
-		rc := right.(*Float64Column)
-		data := make([]float64, n)
-
-		for i, p := range pairs {
-			if p.left >= 0 {
-				data[i] = lc.data[p.left]
-			} else {
-				data[i] = rc.data[p.right]
-			}
-		}
-
-		return Float64Col(lc.name, data)
-
+		return gatherKeyTyped(&lc.typedCol,
+			&right.(*Float64Column).typedCol, pairs, Float64ColNullable)
 	case *Float32Column:
-		rc := right.(*Float32Column)
-		data := make([]float32, n)
-
-		for i, p := range pairs {
-			if p.left >= 0 {
-				data[i] = lc.data[p.left]
-			} else {
-				data[i] = rc.data[p.right]
-			}
-		}
-
-		return Float32Col(lc.name, data)
-
+		return gatherKeyTyped(&lc.typedCol,
+			&right.(*Float32Column).typedCol, pairs, Float32ColNullable)
 	case *StringColumn:
-		rc := right.(*StringColumn)
-		data := make([]string, n)
-
-		for i, p := range pairs {
-			if p.left >= 0 {
-				data[i] = lc.data[p.left]
-			} else {
-				data[i] = rc.data[p.right]
-			}
-		}
-
-		return StringCol(lc.name, data)
-
+		return gatherKeyTyped(&lc.typedCol,
+			&right.(*StringColumn).typedCol, pairs, StringColNullable)
 	case *BoolColumn:
-		rc := right.(*BoolColumn)
-		data := make([]bool, n)
-		for i, p := range pairs {
-			if p.left >= 0 {
-				data[i] = lc.data[p.left]
-			} else {
-				data[i] = rc.data[p.right]
-			}
-		}
-		return BoolCol(lc.name, data)
-
+		return gatherKeyTyped(&lc.typedCol,
+			&right.(*BoolColumn).typedCol, pairs, BoolColNullable)
 	case *DateColumn:
-		rc := right.(*DateColumn)
-		data := make([]time.Time, n)
-		for i, p := range pairs {
-			if p.left >= 0 {
-				data[i] = lc.data[p.left]
-			} else {
-				data[i] = rc.data[p.right]
-			}
-		}
-		return DateCol(lc.name, data)
-
+		return gatherKeyTyped(&lc.typedCol,
+			&right.(*DateColumn).typedCol, pairs, DateColNullable)
 	case *ListInt64Column, *ListFloat64Column, *ListFloat32Column,
 		*ListStringColumn, *ListBoolColumn, *ListDateColumn:
 		// unreachable: Join already rejects list columns as the join key.
@@ -227,12 +174,31 @@ func gatherKeyCol(left, right Column, pairs []pair, n int) Column {
 	panic(fmt.Sprintf("gatherKeyCol: unsupported column type %T", left))
 }
 
-// gatherCol builds a column of length n by copying values of src in pairs order.
-// isLeft selects which index of each pair to use.
-// Rows without a match are null if nullable is true, or the zero value otherwise.
-func gatherCol(
-	src Column, pairs []pair, isLeft bool, nullable bool, n int,
+// gatherKeyTyped implements gatherKeyCol for one column type.
+func gatherKeyTyped[T any](
+	left, right *typedCol[T], pairs []pair,
+	newCol func(string, []T, []bool) (Column, error),
 ) Column {
+	data := make([]T, len(pairs))
+	valid := make([]bool, len(pairs))
+	for i, p := range pairs {
+		src, row := left, p.left
+		if row < 0 {
+			src, row = right, p.right
+		}
+		if !src.IsNull(row) {
+			data[i] = src.data[row]
+			valid[i] = true
+		}
+	}
+
+	return Must(newCol(left.name, data, valid))
+}
+
+// gatherCol builds a column by copying the values of src in pairs order.
+// isLeft selects which index of each pair to use.
+// A row without a match, or with a null value in src, is null.
+func gatherCol(src Column, pairs []pair, isLeft bool) Column {
 	pick := func(p pair) int {
 		if isLeft {
 			return p.left
@@ -242,197 +208,47 @@ func gatherCol(
 
 	switch c := src.(type) {
 	case *Int64Column:
-		data := make([]int64, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return Int64Col(c.name, data)
-		}
-
-		return Must(Int64ColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, Int64ColNullable)
 	case *Float64Column:
-		data := make([]float64, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return Float64Col(c.name, data)
-		}
-
-		return Must(Float64ColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, Float64ColNullable)
 	case *Float32Column:
-		data := make([]float32, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return Float32Col(c.name, data)
-		}
-
-		return Must(Float32ColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, Float32ColNullable)
 	case *StringColumn:
-		data := make([]string, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return StringCol(c.name, data)
-		}
-
-		return Must(StringColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, StringColNullable)
 	case *BoolColumn:
-		data := make([]bool, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return BoolCol(c.name, data)
-		}
-
-		return Must(BoolColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, BoolColNullable)
 	case *DateColumn:
-		data := make([]time.Time, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return DateCol(c.name, data)
-		}
-
-		return Must(DateColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, DateColNullable)
 	case *ListInt64Column:
-		data := make([][]int64, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return ListInt64Col(c.name, data)
-		}
-
-		return Must(ListInt64ColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, ListInt64ColNullable)
 	case *ListFloat64Column:
-		data := make([][]float64, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return ListFloat64Col(c.name, data)
-		}
-
-		return Must(ListFloat64ColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, ListFloat64ColNullable)
 	case *ListFloat32Column:
-		data := make([][]float32, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return ListFloat32Col(c.name, data)
-		}
-
-		return Must(ListFloat32ColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, ListFloat32ColNullable)
 	case *ListStringColumn:
-		data := make([][]string, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return ListStringCol(c.name, data)
-		}
-
-		return Must(ListStringColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, ListStringColNullable)
 	case *ListBoolColumn:
-		data := make([][]bool, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return ListBoolCol(c.name, data)
-		}
-
-		return Must(ListBoolColNullable(c.name, data, valid))
-
+		return gatherTyped(&c.typedCol, pairs, pick, ListBoolColNullable)
 	case *ListDateColumn:
-		data := make([][]time.Time, n)
-		valid := make([]bool, n)
-		for i, p := range pairs {
-			if j := pick(p); j >= 0 {
-				data[i] = c.data[j]
-				valid[i] = true
-			}
-		}
-
-		if !nullable {
-			return ListDateCol(c.name, data)
-		}
-
-		return Must(ListDateColNullable(c.name, data, valid))
+		return gatherTyped(&c.typedCol, pairs, pick, ListDateColNullable)
 	}
 
 	panic(fmt.Sprintf("gatherCol: unsupported column type %T", src))
+}
+
+// gatherTyped implements gatherCol for one column type.
+func gatherTyped[T any](
+	c *typedCol[T], pairs []pair, pick func(pair) int,
+	newCol func(string, []T, []bool) (Column, error),
+) Column {
+	data := make([]T, len(pairs))
+	valid := make([]bool, len(pairs))
+	for i, p := range pairs {
+		if j := pick(p); j >= 0 && !c.IsNull(j) {
+			data[i] = c.data[j]
+			valid[i] = true
+		}
+	}
+
+	return Must(newCol(c.name, data, valid))
 }
