@@ -198,12 +198,6 @@ type fieldInfo struct {
 	typ   reflect.Type
 }
 
-type columnBuilder struct {
-	name   string
-	index  int
-	values reflect.Value
-}
-
 func readStructInfo[T any](structure T) ([]fieldInfo, error) {
 	structType := reflect.TypeOf(structure)
 

@@ -102,7 +102,7 @@ func formatCol(df *DataFrame, name string) []string {
 
 	case *DateColumn:
 		for i, v := range c.data {
-			out[i] = fmt.Sprintf("%s", v)
+			out[i] = v.String()
 		}
 
 	case *BoolColumn:

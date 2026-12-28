@@ -1,6 +1,7 @@
 package parquet
 
 import (
+	"errors"
 	"os"
 
 	"github.com/julien-antigny/gframe"
@@ -55,8 +56,7 @@ func (s *SinkWriter) WriteChunk(df *gframe.DataFrame) error {
 func (s *SinkWriter) Close() error {
 	if s.writer != nil {
 		if err := s.writer.Close(); err != nil {
-			s.f.Close()
-			return err
+			return errors.Join(err, s.f.Close())
 		}
 	}
 
