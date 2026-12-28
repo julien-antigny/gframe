@@ -10,8 +10,15 @@ import (
 // It builds multi-column keys faster than keyOf, which formats numbers as text.
 // Numbers, bools and dates have a fixed width. Strings do not, so callers must
 // add a null byte between columns.
+// Each value starts with a byte that tells if it is null (0) or not (1).
+// So a null never has the same key as a value, even the zero value.
 // Unsupported types leave buf unchanged, so their rows share the same key.
 func appendKeyBytes(buf []byte, col Column, i int) []byte {
+	if col.IsNull(i) {
+		return append(buf, 0)
+	}
+	buf = append(buf, 1)
+
 	switch c := col.(type) {
 	case *StringColumn:
 		return append(buf, c.data[i]...)

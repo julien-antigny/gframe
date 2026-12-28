@@ -12,92 +12,70 @@ type keyBuilder interface {
 	build(name string) (Column, error)
 }
 
-type stringKeyBuilder struct {
-	data []string
+// typedKeyBuilder stores the keys of one column type, with their nulls.
+type typedKeyBuilder[T any] struct {
+	data  []T
+	valid []bool
+	// typed returns the typedCol inside a column of this type.
+	typed func(Column) *typedCol[T]
+	// newCol builds the nullable column, like Int64ColNullable.
+	newCol func(string, []T, []bool) (Column, error)
 }
 
-func (b *stringKeyBuilder) capture(col Column, row int) {
-	b.data = append(b.data, col.(*StringColumn).data[row])
+func (b *typedKeyBuilder[T]) capture(col Column, row int) {
+	c := b.typed(col)
+	b.data = append(b.data, c.data[row])
+	b.valid = append(b.valid, !c.IsNull(row))
 }
 
-func (b *stringKeyBuilder) build(name string) (Column, error) {
-	return StringCol(name, b.data), nil
-}
-
-type int64KeyBuilder struct {
-	data []int64
-}
-
-func (b *int64KeyBuilder) capture(col Column, row int) {
-	b.data = append(b.data, col.(*Int64Column).data[row])
-}
-
-func (b *int64KeyBuilder) build(name string) (Column, error) {
-	return Int64Col(name, b.data), nil
-}
-
-type float64KeyBuilder struct {
-	data []float64
-}
-
-func (b *float64KeyBuilder) capture(col Column, row int) {
-	b.data = append(b.data, col.(*Float64Column).data[row])
-}
-
-func (b *float64KeyBuilder) build(name string) (Column, error) {
-	return Float64Col(name, b.data), nil
-}
-
-type float32KeyBuilder struct {
-	data []float32
-}
-
-func (b *float32KeyBuilder) capture(col Column, row int) {
-	b.data = append(b.data, col.(*Float32Column).data[row])
-}
-
-func (b *float32KeyBuilder) build(name string) (Column, error) {
-	return Float32Col(name, b.data), nil
-}
-
-type boolKeyBuilder struct {
-	data []bool
-}
-
-func (b *boolKeyBuilder) capture(col Column, row int) {
-	b.data = append(b.data, col.(*BoolColumn).data[row])
-}
-
-func (b *boolKeyBuilder) build(name string) (Column, error) {
-	return BoolCol(name, b.data), nil
-}
-
-type dateKeyBuilder struct {
-	data []time.Time
-}
-
-func (b *dateKeyBuilder) capture(col Column, row int) {
-	b.data = append(b.data, col.(*DateColumn).data[row])
-}
-
-func (b *dateKeyBuilder) build(name string) (Column, error) {
-	return DateCol(name, b.data), nil
+func (b *typedKeyBuilder[T]) build(name string) (Column, error) {
+	return b.newCol(name, b.data, b.valid)
 }
 
 func newKeyBuilder(col Column) (keyBuilder, error) {
 	switch col.(type) {
 	case *StringColumn:
-		return &stringKeyBuilder{}, nil
+		return &typedKeyBuilder[string]{
+			typed: func(c Column) *typedCol[string] {
+				return &c.(*StringColumn).typedCol
+			},
+			newCol: StringColNullable,
+		}, nil
 	case *Int64Column:
-		return &int64KeyBuilder{}, nil
+		return &typedKeyBuilder[int64]{
+			typed: func(c Column) *typedCol[int64] {
+				return &c.(*Int64Column).typedCol
+			},
+			newCol: Int64ColNullable,
+		}, nil
 	case *Float64Column:
-		return &float64KeyBuilder{}, nil
+		return &typedKeyBuilder[float64]{
+			typed: func(c Column) *typedCol[float64] {
+				return &c.(*Float64Column).typedCol
+			},
+			newCol: Float64ColNullable,
+		}, nil
 	case *Float32Column:
-		return &float32KeyBuilder{}, nil
+		return &typedKeyBuilder[float32]{
+			typed: func(c Column) *typedCol[float32] {
+				return &c.(*Float32Column).typedCol
+			},
+			newCol: Float32ColNullable,
+		}, nil
 	case *BoolColumn:
-		return &boolKeyBuilder{}, nil
+		return &typedKeyBuilder[bool]{
+			typed: func(c Column) *typedCol[bool] {
+				return &c.(*BoolColumn).typedCol
+			},
+			newCol: BoolColNullable,
+		}, nil
 	case *DateColumn:
-		return &dateKeyBuilder{}, nil
+		return &typedKeyBuilder[time.Time]{
+			typed: func(c Column) *typedCol[time.Time] {
+				return &c.(*DateColumn).typedCol
+			},
+			newCol: DateColNullable,
+		}, nil
 	case *ListInt64Column, *ListFloat64Column, *ListFloat32Column,
 		*ListStringColumn, *ListBoolColumn, *ListDateColumn:
 		return nil, fmt.Errorf(

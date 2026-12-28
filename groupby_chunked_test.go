@@ -94,14 +94,7 @@ func (s *groupbyChunkedSuite) TestFoldChunk_MatchesEagerGroupBy_AllAggregations(
 	// distinct groups landing in distinct chunks.
 	got := s.foldInChunks(df, []int{3, 3, 2}, []string{"region"}, aggs()...)
 
-	s.Equal(want.Cols(), got.Cols())
-	s.Equal(want.NumRows(), got.NumRows())
-	for _, col := range want.Cols() {
-		s.Equal(
-			Must(want.GetColumn(col)), Must(got.GetColumn(col)),
-			"column %q", col,
-		)
-	}
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 }
 
 func (s *groupbyChunkedSuite) TestFoldChunk_CompositeKey() {
@@ -121,11 +114,7 @@ func (s *groupbyChunkedSuite) TestFoldChunk_CompositeKey() {
 		df, []int{2, 2, 1}, []string{"region", "tier"}, aggs()...,
 	)
 
-	for _, col := range want.Cols() {
-		s.Equal(
-			Must(want.GetColumn(col)), Must(got.GetColumn(col)), "column %q", col,
-		)
-	}
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 }
 
 func (s *groupbyChunkedSuite) TestFoldChunk_SingleChunk() {
@@ -142,11 +131,7 @@ func (s *groupbyChunkedSuite) TestFoldChunk_SingleChunk() {
 
 	got := s.foldInChunks(df, []int{3}, []string{"region"}, aggs()...)
 
-	for _, col := range want.Cols() {
-		s.Equal(
-			Must(want.GetColumn(col)), Must(got.GetColumn(col)), "column %q", col,
-		)
-	}
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 }
 
 func (s *groupbyChunkedSuite) TestFoldChunk_Float32Key() {
@@ -163,11 +148,7 @@ func (s *groupbyChunkedSuite) TestFoldChunk_Float32Key() {
 
 	got := s.foldInChunks(df, []int{2, 2, 1}, []string{"bucket"}, aggs()...)
 
-	for _, col := range want.Cols() {
-		s.Equal(
-			Must(want.GetColumn(col)), Must(got.GetColumn(col)), "column %q", col,
-		)
-	}
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 }
 
 func (s *groupbyChunkedSuite) TestFoldChunk_ListColumnKey_Errors() {
