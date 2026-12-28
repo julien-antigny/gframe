@@ -21,11 +21,6 @@ type pair struct {
 	right int
 }
 
-// BenchBuildHash exposes buildHash for benchmarking.
-func BenchBuildHash(col Column) map[string][]int {
-	return buildHash(col)
-}
-
 // buildHash maps each key of col to the indices of the rows that have it.
 // Rows with a null key are left out: a null key matches no row.
 func buildHash(col Column) map[string][]int {
@@ -88,17 +83,17 @@ func probe(leftCol, rightCol Column, hash map[string][]int, jt JoinType) []pair 
 	return pairs
 }
 
-// Join joins left and right on the column on.
+// Join joins df (the left side) and right on the column on.
 // Other columns must have different names on each side.
 // Rename duplicates before calling Join.
-func (left *DataFrame) Join(
+func (df *DataFrame) Join(
 	right *DataFrame, on string, jt JoinType,
 ) (*DataFrame, error) {
-	leftCol, err := left.GetColumn(on)
+	leftCol, err := df.Column(on)
 	if err != nil {
 		return nil, fmt.Errorf("join: column %q not found in left", on)
 	}
-	rightCol, err := right.GetColumn(on)
+	rightCol, err := right.Column(on)
 	if err != nil {
 		return nil, fmt.Errorf("join: column %q not found in right", on)
 	}
@@ -109,7 +104,7 @@ func (left *DataFrame) Join(
 	hash := buildHash(rightCol)
 	pairs := probe(leftCol, rightCol, hash, jt)
 
-	return assembleResult(left, right, pairs, on)
+	return assembleResult(df, right, pairs, on)
 }
 
 // assembleResult builds the output DataFrame from pairs.
@@ -117,24 +112,24 @@ func (left *DataFrame) Join(
 func assembleResult(
 	left, right *DataFrame, pairs []pair, on string,
 ) (*DataFrame, error) {
-	cols := make([]Column, 0, left.NumCols()+right.NumCols()-1)
+	cols := make([]Column, 0, left.NumColumns()+right.NumColumns()-1)
 
-	for _, name := range left.Cols() {
-		src := Must(left.GetColumn(name))
+	for _, name := range left.Columns() {
+		src := Must(left.Column(name))
 		if name == on {
 			// Key column: the left key, or the right key if no left row.
-			rightSrc := Must(right.GetColumn(on))
+			rightSrc := Must(right.Column(on))
 			cols = append(cols, gatherKeyCol(src, rightSrc, pairs))
 		} else {
 			cols = append(cols, gatherCol(src, pairs, true))
 		}
 	}
 
-	for _, name := range right.Cols() {
+	for _, name := range right.Columns() {
 		if name == on {
 			continue
 		}
-		src := Must(right.GetColumn(name))
+		src := Must(right.Column(name))
 		cols = append(cols, gatherCol(src, pairs, false))
 	}
 

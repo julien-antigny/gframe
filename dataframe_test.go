@@ -32,7 +32,7 @@ func (suite *dataframeSuite) Test_New_Empty() {
 	suite.Require().NoError(err)
 
 	suite.Equal(0, df.NumRows())
-	suite.Equal(0, df.NumCols())
+	suite.Equal(0, df.NumColumns())
 }
 
 func (suite *dataframeSuite) Test_New_NilColumn() {
@@ -68,18 +68,18 @@ func (suite *dataframeSuite) Test_NumRows() {
 
 func (suite *dataframeSuite) Test_NumCols() {
 	df, _ := suite.newDataFrame()
-	suite.Equal(2, df.NumCols())
+	suite.Equal(2, df.NumColumns())
 }
 
 func (suite *dataframeSuite) Test_Cols() {
 	df, _ := suite.newDataFrame()
-	suite.Equal([]string{"colA", "colB"}, df.Cols())
+	suite.Equal([]string{"colA", "colB"}, df.Columns())
 }
 
-func (suite *dataframeSuite) Test_GetColumn() {
+func (suite *dataframeSuite) Test_Column() {
 	{ // with true column
 		df, cols := suite.newDataFrame()
-		col, err := df.GetColumn("colA")
+		col, err := df.Column("colA")
 
 		suite.Require().NoError(err)
 
@@ -88,7 +88,7 @@ func (suite *dataframeSuite) Test_GetColumn() {
 	{ // with false column
 		df, _ := suite.newDataFrame()
 
-		_, err := df.GetColumn("foo")
+		_, err := df.Column("foo")
 		suite.Error(err)
 	}
 }
@@ -112,24 +112,24 @@ func (suite *dataframeSuite) Test_AddCol() {
 	df, _ := suite.newDataFrame()
 	col := gframe.Int64Col("colC", []int64{5, 6, 7, 8})
 
-	df, err := df.AddCol(col)
+	df, err := df.AddColumn(col)
 	suite.Require().NoError(err)
-	suite.Equal(3, df.NumCols())
+	suite.Equal(3, df.NumColumns())
 	suite.True(df.HasColumn("colC"))
-	suite.Equal(col, gframe.Must(df.GetColumn("colC")))
+	suite.Equal(col, gframe.Must(df.Column("colC")))
 }
 
 func (suite *dataframeSuite) Test_AddCol_DuplicateName() {
 	df, _ := suite.newDataFrame()
 
-	_, err := df.AddCol(gframe.Int64Col("colA", []int64{5, 6, 7, 8}))
+	_, err := df.AddColumn(gframe.Int64Col("colA", []int64{5, 6, 7, 8}))
 	suite.Error(err)
 }
 
 func (suite *dataframeSuite) Test_AddCol_WrongLength() {
 	df, _ := suite.newDataFrame()
 
-	_, err := df.AddCol(gframe.Int64Col("colC", []int64{1, 2}))
+	_, err := df.AddColumn(gframe.Int64Col("colC", []int64{1, 2}))
 	suite.Error(err)
 }
 
@@ -137,10 +137,10 @@ func (suite *dataframeSuite) Test_AddCol_EmptyDataFrame() {
 	df, err := gframe.New()
 	suite.Require().NoError(err)
 
-	df, err = df.AddCol(gframe.Int64Col("a", []int64{1, 2, 3}))
+	df, err = df.AddColumn(gframe.Int64Col("a", []int64{1, 2, 3}))
 	suite.NoError(err)
 
-	suite.Equal(1, df.NumCols())
+	suite.Equal(1, df.NumColumns())
 	suite.Equal(3, df.NumRows())
 }
 
@@ -150,8 +150,8 @@ func (suite *dataframeSuite) Test_Select() {
 	res, err := df.Select("colB", "colA")
 	suite.Require().NoError(err)
 
-	suite.Equal(2, res.NumCols())
-	suite.Equal([]string{"colB", "colA"}, res.Cols())
+	suite.Equal(2, res.NumColumns())
+	suite.Equal([]string{"colB", "colA"}, res.Columns())
 }
 
 func (suite *dataframeSuite) Test_Select_UnknownColumn() {
@@ -167,7 +167,7 @@ func (suite *dataframeSuite) Test_Select_SingleColumn() {
 	res, err := df.Select("colA")
 	suite.Require().NoError(err)
 
-	suite.Equal(1, res.NumCols())
+	suite.Equal(1, res.NumColumns())
 	suite.Equal(4, res.NumRows())
 }
 
@@ -181,7 +181,7 @@ func (suite *dataframeSuite) Test_Head() {
 	suite.Equal(
 		[]int64{1, 2},
 		gframe.Must(
-			res.GetColumn("colA"),
+			res.Column("colA"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -202,7 +202,7 @@ func (suite *dataframeSuite) Test_Head_Zero() {
 	suite.Require().NoError(err)
 
 	suite.Equal(0, res.NumRows())
-	suite.Equal(df.NumCols(), res.NumCols())
+	suite.Equal(df.NumColumns(), res.NumColumns())
 }
 
 func (suite *dataframeSuite) Test_Row() {
@@ -210,10 +210,10 @@ func (suite *dataframeSuite) Test_Row() {
 	res, err := df.Row(1)
 	suite.Require().NoError(err)
 
-	suite.Equal([]string{"colA", "colB"}, df.Cols())
+	suite.Equal([]string{"colA", "colB"}, df.Columns())
 	suite.Equal(1, res.NumRows())
 
-	colAData := gframe.Must(res.GetColumn("colA")).(*gframe.Int64Column).Data()
+	colAData := gframe.Must(res.Column("colA")).(*gframe.Int64Column).Data()
 	suite.Equal([]int64{2}, colAData)
 }
 
@@ -235,7 +235,7 @@ func (suite *dataframeSuite) Test_Slice() {
 	suite.Require().NoError(err)
 
 	suite.Equal(2, res.NumRows())
-	colAData := gframe.Must(res.GetColumn("colA")).(*gframe.Int64Column).Data()
+	colAData := gframe.Must(res.Column("colA")).(*gframe.Int64Column).Data()
 	suite.Equal([]int64{2, 3}, colAData)
 }
 
@@ -251,7 +251,7 @@ func (suite *dataframeSuite) Test_Slice_ListColumn() {
 	suite.Equal(2, res.NumRows())
 	suite.Equal(
 		[][]int64{{2, 3}, {4}},
-		gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column).Data(),
+		gframe.Must(res.Column("tags")).(*gframe.ListInt64Column).Data(),
 	)
 }
 
@@ -268,7 +268,7 @@ func (suite *dataframeSuite) Test_Slice_ListColumn_Nullable() {
 	res, err := df.Slice(1, 3)
 	suite.Require().NoError(err)
 
-	col := gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column)
+	col := gframe.Must(res.Column("tags")).(*gframe.ListInt64Column)
 	suite.Equal(2, res.NumRows())
 	suite.True(col.IsNull(0))
 	suite.False(col.IsNull(1))
@@ -321,7 +321,7 @@ func (suite *dataframeSuite) Test_Rename() {
 	suite.Equal(
 		[]int64{1, 2, 3, 4},
 		gframe.Must(
-			df.GetColumn("renamed"),
+			df.Column("renamed"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -340,7 +340,7 @@ func (suite *dataframeSuite) Test_Rename_ListColumn() {
 	suite.Equal(
 		[][]int64{{1, 2}, {3}},
 		gframe.Must(
-			df.GetColumn("renamed"),
+			df.Column("renamed"),
 		).(*gframe.ListInt64Column).Data(),
 	)
 }
@@ -378,7 +378,7 @@ func (suite *dataframeSuite) Test_DropNulls_RemovesNullRows() {
 	suite.Equal(
 		[]int64{1, 3},
 		gframe.Must(
-			res.GetColumn("id"),
+			res.Column("id"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -431,7 +431,7 @@ func (suite *dataframeSuite) Test_DropNulls_MultipleColumns_IntersectsRows() {
 
 	suite.Equal(1, res.NumRows())
 	suite.InDelta(3.0, gframe.Must(
-		res.GetColumn("a"),
+		res.Column("a"),
 	).(*gframe.Float64Column).Data()[0], 1e-9)
 }
 
@@ -452,14 +452,14 @@ func (suite *dataframeSuite) Test_Concat() {
 	suite.Require().NoError(err)
 
 	suite.Equal(4, res.NumRows())
-	suite.Equal(2, res.NumCols())
+	suite.Equal(2, res.NumColumns())
 	suite.Equal(
 		[]int64{1, 2, 3, 4},
-		gframe.Must(res.GetColumn("id")).(*gframe.Int64Column).Data(),
+		gframe.Must(res.Column("id")).(*gframe.Int64Column).Data(),
 	)
 	suite.InDeltaSlice(
 		[]float64{1.0, 2.0, 3.0, 4.0},
-		gframe.Must(res.GetColumn("v")).(*gframe.Float64Column).Data(),
+		gframe.Must(res.Column("v")).(*gframe.Float64Column).Data(),
 		1e-9,
 	)
 }
@@ -484,7 +484,7 @@ func (suite *dataframeSuite) Test_Concat_PreservesNulls() {
 	res, err := df1.Concat(df2)
 	suite.Require().NoError(err)
 
-	col := gframe.Must(res.GetColumn("v")).(*gframe.Float64Column)
+	col := gframe.Must(res.Column("v")).(*gframe.Float64Column)
 	suite.Equal(4, res.NumRows())
 	suite.False(col.IsNull(0))
 	suite.True(col.IsNull(1))
@@ -509,7 +509,7 @@ func (suite *dataframeSuite) Test_Concat_ListColumn() {
 	suite.Equal(3, res.NumRows())
 	suite.Equal(
 		[][]int64{{1}, {2, 3}, {4}},
-		gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column).Data(),
+		gframe.Must(res.Column("tags")).(*gframe.ListInt64Column).Data(),
 	)
 }
 
@@ -533,7 +533,7 @@ func (suite *dataframeSuite) Test_Concat_ListColumn_PreservesNulls() {
 	res, err := df1.Concat(df2)
 	suite.Require().NoError(err)
 
-	col := gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column)
+	col := gframe.Must(res.Column("tags")).(*gframe.ListInt64Column)
 	suite.Equal(4, res.NumRows())
 	suite.False(col.IsNull(0))
 	suite.True(col.IsNull(1))
@@ -606,7 +606,7 @@ func (suite *dataframeSuite) Test_Concat_WithEmptyDataFrame() {
 	suite.Equal(2, res.NumRows())
 	suite.Equal(
 		[]int64{1, 2},
-		gframe.Must(res.GetColumn("a")).(*gframe.Int64Column).Data(),
+		gframe.Must(res.Column("a")).(*gframe.Int64Column).Data(),
 	)
 }
 

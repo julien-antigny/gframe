@@ -20,15 +20,15 @@ func (s *pipelineSuite) mustDF(cols ...gframe.Column) *gframe.DataFrame {
 }
 
 func (s *pipelineSuite) int64s(df *gframe.DataFrame, col string) []int64 {
-	return gframe.Must(df.GetColumn(col)).(*gframe.Int64Column).Data()
+	return gframe.Must(df.Column(col)).(*gframe.Int64Column).Data()
 }
 
 func (s *pipelineSuite) strings(df *gframe.DataFrame, col string) []string {
-	return gframe.Must(df.GetColumn(col)).(*gframe.StringColumn).Data()
+	return gframe.Must(df.Column(col)).(*gframe.StringColumn).Data()
 }
 
 func (s *pipelineSuite) float64s(df *gframe.DataFrame, col string) []float64 {
-	return gframe.Must(df.GetColumn(col)).(*gframe.Float64Column).Data()
+	return gframe.Must(df.Column(col)).(*gframe.Float64Column).Data()
 }
 
 func (s *pipelineSuite) TestResult_NoOps() {
@@ -46,7 +46,7 @@ func (s *pipelineSuite) TestFilterThenSelect() {
 	)
 
 	res, err := df.Pipe().
-		Filter(gframe.Col("status").Equal("paid")).
+		Filter(gframe.Col("status").Eq("paid")).
 		Select("id").
 		Result()
 	s.Require().NoError(err)
@@ -74,7 +74,7 @@ func (s *pipelineSuite) TestAddColumn_ApplyCol() {
 }
 
 func (s *pipelineSuite) TestAddColumn_CustomColBuilder() {
-	// A ColBuilder can be written by hand, without ApplyCol.
+	// A ColumnBuilder can be written by hand, without ApplyCol.
 	df := s.mustDF(gframe.Int64Col("id", []int64{1, 2, 3}))
 
 	res, err := df.Pipe().
@@ -117,7 +117,7 @@ func (s *pipelineSuite) TestErrorShortCircuits() {
 	df := s.mustDF(gframe.Int64Col("id", []int64{1, 2, 3}))
 
 	_, err := df.Pipe().
-		Filter(gframe.Col("missing").Equal(int64(1))). // fails here
+		Filter(gframe.Col("missing").Eq(int64(1))). // fails here
 		Select("id").
 		Sort("id", true).
 		AddColumn(gframe.ApplyCol("id", "x", func(v int64) (int64, error) {

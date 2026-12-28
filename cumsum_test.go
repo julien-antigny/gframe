@@ -20,12 +20,12 @@ func (s *cumsumSuite) Test_CumSum() {
 	)
 
 	// nominal
-	res, err := gframe.CumSum(col, "cs")
+	res, err := gframe.CumSum("cs", col)
 	s.Require().NoError(err)
 	s.Equal([]int64{1, 3, 6, 10}, res.(*gframe.Int64Column).Data())
 
 	// nil -> output nil, accumulator continues
-	res, err = gframe.CumSum(null, "cs")
+	res, err = gframe.CumSum("cs", null)
 	s.Require().NoError(err)
 	c := res.(*gframe.Int64Column)
 	s.False(c.IsNull(0))
@@ -38,7 +38,7 @@ func (s *cumsumSuite) Test_CumSum() {
 func (s *cumsumSuite) Test_CumSum_Float64() {
 	col := gframe.Float64Col("v", []float64{1.5, 2.5, 1.0})
 
-	res, err := gframe.CumSum(col, "cs")
+	res, err := gframe.CumSum("cs", col)
 	s.Require().NoError(err)
 	c := res.(*gframe.Float64Column)
 	s.InDelta(1.5, c.Data()[0], 1e-9)
@@ -49,7 +49,7 @@ func (s *cumsumSuite) Test_CumSum_Float64() {
 func (s *cumsumSuite) Test_CumSum_Float32() {
 	col := gframe.Float32Col("v", []float32{1.5, 2.5, 1.0})
 
-	res, err := gframe.CumSum(col, "cs")
+	res, err := gframe.CumSum("cs", col)
 	s.Require().NoError(err)
 	c := res.(*gframe.Float32Column)
 	s.InDelta(1.5, c.Data()[0], 1e-6)
@@ -60,14 +60,14 @@ func (s *cumsumSuite) Test_CumSum_Float32() {
 func (s *cumsumSuite) Test_CumSum_ListColumnUnsupported() {
 	col := gframe.ListInt64Col("v", [][]int64{{1, 2}, {3}})
 
-	_, err := gframe.CumSum(col, "cs")
+	_, err := gframe.CumSum("cs", col)
 	s.Error(err)
 }
 
 func (s *cumsumSuite) Test_CumSum_Bool() {
 	col := gframe.BoolCol("v", []bool{true, false, true, true})
 
-	res, err := gframe.CumSum(col, "cs")
+	res, err := gframe.CumSum("cs", col)
 	s.Require().NoError(err)
 	s.Equal([]int64{1, 1, 2, 3}, res.(*gframe.Int64Column).Data())
 }
@@ -76,7 +76,7 @@ func (s *cumsumSuite) Test_CumSumOver_ResetsPerGroup() {
 	col := gframe.Int64Col("v", []int64{1, 2, 3, 10, 20})
 	groupCol := gframe.StringCol("g", []string{"A", "A", "A", "B", "B"})
 
-	res, err := gframe.CumSumOver(col, "cs", groupCol)
+	res, err := gframe.CumSumOver("cs", col, groupCol)
 	s.Require().NoError(err)
 	s.Equal([]int64{1, 3, 6, 10, 30}, res.(*gframe.Int64Column).Data())
 }
@@ -88,7 +88,7 @@ func (s *cumsumSuite) Test_CumSumOver_NullAtGroupBoundary() {
 	))
 	groupCol := gframe.StringCol("g", []string{"A", "A", "A", "B", "B"})
 
-	res, err := gframe.CumSumOver(col, "cs", groupCol)
+	res, err := gframe.CumSumOver("cs", col, groupCol)
 	s.Require().NoError(err)
 	c := res.(*gframe.Int64Column)
 
@@ -108,7 +108,7 @@ func (s *cumsumSuite) Test_CumSumOver_LengthMismatch() {
 	col := gframe.Int64Col("v", []int64{1, 2, 3})
 	groupCol := gframe.StringCol("g", []string{"A", "B"})
 
-	_, err := gframe.CumSumOver(col, "cs", groupCol)
+	_, err := gframe.CumSumOver("cs", col, groupCol)
 	s.Error(err)
 }
 

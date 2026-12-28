@@ -102,12 +102,12 @@ func (s *coltransformSuite) Test_Sub() {
 	)
 
 	// nominal
-	res, err := gframe.Sub(a, b, "diff")
+	res, err := gframe.Sub("diff", a, b)
 	s.Require().NoError(err)
 	s.Equal([]int64{9, 18, 27}, res.(*gframe.Int64Column).Data())
 
 	// null propagation
-	res, err = gframe.Sub(a, null, "diff")
+	res, err = gframe.Sub("diff", a, null)
 	s.Require().NoError(err)
 	col := res.(*gframe.Int64Column)
 	s.True(col.IsNull(0))
@@ -115,14 +115,14 @@ func (s *coltransformSuite) Test_Sub() {
 
 	// type mismatch
 	_, err = gframe.Sub(
-		a, gframe.Float64Col("f", []float64{1.0, 2.0, 3.0}), "diff",
+		"diff", a, gframe.Float64Col("f", []float64{1.0, 2.0, 3.0}),
 	)
 	s.Error(err)
 
 	// float32
 	fa := gframe.Float32Col("fa", []float32{10.5, 20.5, 30.5})
 	fb := gframe.Float32Col("fb", []float32{1, 2, 3})
-	res, err = gframe.Sub(fa, fb, "diff")
+	res, err = gframe.Sub("diff", fa, fb)
 	s.Require().NoError(err)
 	s.Equal(
 		[]float32{9.5, 18.5, 27.5}, res.(*gframe.Float32Column).Data(),
@@ -139,7 +139,7 @@ func (s *coltransformSuite) Test_Div() {
 	)
 
 	// nominal + division by 0 -> nill
-	res, err := gframe.Div(a, b, "quot")
+	res, err := gframe.Div("quot", a, b)
 	s.Require().NoError(err)
 	col := res.(*gframe.Int64Column)
 	s.False(col.IsNull(0))
@@ -148,7 +148,7 @@ func (s *coltransformSuite) Test_Div() {
 	s.Equal(int64(6), col.Data()[2])
 
 	// division by null -> nil
-	res, err = gframe.Div(a, null, "quot")
+	res, err = gframe.Div("quot", a, null)
 	s.Require().NoError(err)
 	col = res.(*gframe.Int64Column)
 	s.True(col.IsNull(0))
@@ -157,7 +157,7 @@ func (s *coltransformSuite) Test_Div() {
 	// float32, nominal + division by 0 -> null
 	fa := gframe.Float32Col("fa", []float32{10, 20, 30})
 	fb := gframe.Float32Col("fb", []float32{2, 0, 5})
-	res, err = gframe.Div(fa, fb, "quot")
+	res, err = gframe.Div("quot", fa, fb)
 	s.Require().NoError(err)
 	fcol := res.(*gframe.Float32Column)
 	s.False(fcol.IsNull(0))
@@ -293,17 +293,17 @@ func (s *coltransformSuite) Test_Cast() {
 	)
 
 	// int64 to float64
-	res, err := gframe.Cast[float64](ints, "v")
+	res, err := gframe.Cast[float64]("v", ints)
 	s.Require().NoError(err)
 	s.InDeltaSlice([]float64{1.0, 2.0, 3.0}, res.(*gframe.Float64Column).Data(), 1e-9)
 
 	// float64 to int64
-	res, err = gframe.Cast[int64](floats, "v")
+	res, err = gframe.Cast[int64]("v", floats)
 	s.Require().NoError(err)
 	s.Equal([]int64{1, 2, 3}, res.(*gframe.Int64Column).Data())
 
 	// nil
-	res, err = gframe.Cast[float64](nullable, "v")
+	res, err = gframe.Cast[float64]("v", nullable)
 	s.Require().NoError(err)
 	col := res.(*gframe.Float64Column)
 	s.True(col.IsNull(0))
@@ -312,13 +312,13 @@ func (s *coltransformSuite) Test_Cast() {
 	// float32 to float64 and int64
 	floats32 := gframe.Float32Col("v", []float32{1.9, 2.1, 3.7})
 
-	res, err = gframe.Cast[float64](floats32, "v")
+	res, err = gframe.Cast[float64]("v", floats32)
 	s.Require().NoError(err)
 	s.InDeltaSlice(
 		[]float64{1.9, 2.1, 3.7}, res.(*gframe.Float64Column).Data(), 1e-6,
 	)
 
-	res, err = gframe.Cast[int64](floats32, "v")
+	res, err = gframe.Cast[int64]("v", floats32)
 	s.Require().NoError(err)
 	s.Equal([]int64{1, 2, 3}, res.(*gframe.Int64Column).Data())
 }
@@ -332,7 +332,7 @@ func (s *coltransformSuite) Test_Equal() {
 		),
 	)
 
-	res, err := gframe.Equal(a, b, "eq")
+	res, err := gframe.Eq("eq", a, b)
 	s.Require().NoError(err)
 	col := res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -340,22 +340,22 @@ func (s *coltransformSuite) Test_Equal() {
 	s.True(col.Data()[2])
 
 	// nil propagation
-	res, err = gframe.Equal(a, null, "eq")
+	res, err = gframe.Eq("eq", a, null)
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.True(col.IsNull(0))
 	s.False(col.IsNull(1))
 
 	// type mismatch
-	_, err = gframe.Equal(
-		a, gframe.Float64Col("f", []float64{1.0, 2.0, 3.0}), "eq",
+	_, err = gframe.Eq(
+		"eq", a, gframe.Float64Col("f", []float64{1.0, 2.0, 3.0}),
 	)
 	s.Require().Error(err)
 
 	// float32
 	fa := gframe.Float32Col("fa", []float32{1, 2, 3})
 	fb := gframe.Float32Col("fb", []float32{1, 0, 3})
-	res, err = gframe.Equal(fa, fb, "eq")
+	res, err = gframe.Eq("eq", fa, fb)
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -372,7 +372,7 @@ func (s *coltransformSuite) Test_Gt() {
 		),
 	)
 
-	res, err := gframe.Gt(a, b, "gt")
+	res, err := gframe.Gt("gt", a, b)
 	s.Require().NoError(err)
 	col := res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -380,7 +380,7 @@ func (s *coltransformSuite) Test_Gt() {
 	s.False(col.Data()[2])
 
 	// nil propagation
-	res, err = gframe.Gt(a, null, "gt")
+	res, err = gframe.Gt("gt", a, null)
 	s.Require().NoError(err)
 	s.True(res.(*gframe.BoolColumn).IsNull(0))
 	s.False(res.(*gframe.BoolColumn).IsNull(1))
@@ -388,7 +388,7 @@ func (s *coltransformSuite) Test_Gt() {
 	// float32
 	fa := gframe.Float32Col("fa", []float32{5, 2, 3})
 	fb := gframe.Float32Col("fb", []float32{3, 2, 4})
-	res, err = gframe.Gt(fa, fb, "gt")
+	res, err = gframe.Gt("gt", fa, fb)
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -405,7 +405,7 @@ func (s *coltransformSuite) Test_Lt() {
 		),
 	)
 
-	res, err := gframe.Lt(a, b, "lt")
+	res, err := gframe.Lt("lt", a, b)
 	s.Require().NoError(err)
 	col := res.(*gframe.BoolColumn)
 	s.False(col.Data()[0])
@@ -413,7 +413,7 @@ func (s *coltransformSuite) Test_Lt() {
 	s.True(col.Data()[2])
 
 	// nil propagation
-	res, err = gframe.Lt(a, null, "lt")
+	res, err = gframe.Lt("lt", a, null)
 	s.Require().NoError(err)
 	s.True(res.(*gframe.BoolColumn).IsNull(0))
 	s.False(res.(*gframe.BoolColumn).IsNull(1))
@@ -421,7 +421,7 @@ func (s *coltransformSuite) Test_Lt() {
 	// float32
 	fa := gframe.Float32Col("fa", []float32{5, 2, 3})
 	fb := gframe.Float32Col("fb", []float32{3, 2, 4})
-	res, err = gframe.Lt(fa, fb, "lt")
+	res, err = gframe.Lt("lt", fa, fb)
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.False(col.Data()[0])
@@ -438,7 +438,7 @@ func (s *coltransformSuite) Test_Gte() {
 		),
 	)
 
-	res, err := gframe.Gte(a, b, "gte")
+	res, err := gframe.Gte("gte", a, b)
 	s.Require().NoError(err)
 	col := res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -446,7 +446,7 @@ func (s *coltransformSuite) Test_Gte() {
 	s.False(col.Data()[2])
 
 	// nil propagation
-	res, err = gframe.Gte(a, null, "gte")
+	res, err = gframe.Gte("gte", a, null)
 	s.Require().NoError(err)
 	s.True(res.(*gframe.BoolColumn).IsNull(0))
 	s.False(res.(*gframe.BoolColumn).IsNull(1))
@@ -454,7 +454,7 @@ func (s *coltransformSuite) Test_Gte() {
 	// float32
 	fa := gframe.Float32Col("fa", []float32{5, 2, 3})
 	fb := gframe.Float32Col("fb", []float32{3, 2, 4})
-	res, err = gframe.Gte(fa, fb, "gte")
+	res, err = gframe.Gte("gte", fa, fb)
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.True(col.Data()[0])
@@ -471,7 +471,7 @@ func (s *coltransformSuite) Test_Lte() {
 		),
 	)
 
-	res, err := gframe.Lte(a, b, "lte")
+	res, err := gframe.Lte("lte", a, b)
 	s.Require().NoError(err)
 	col := res.(*gframe.BoolColumn)
 	s.False(col.Data()[0])
@@ -479,7 +479,7 @@ func (s *coltransformSuite) Test_Lte() {
 	s.True(col.Data()[2])
 
 	// nil propagation
-	res, err = gframe.Lte(a, null, "lte")
+	res, err = gframe.Lte("lte", a, null)
 	s.Require().NoError(err)
 	s.True(res.(*gframe.BoolColumn).IsNull(0))
 	s.False(res.(*gframe.BoolColumn).IsNull(1))
@@ -487,7 +487,7 @@ func (s *coltransformSuite) Test_Lte() {
 	// float32
 	fa := gframe.Float32Col("fa", []float32{5, 2, 3})
 	fb := gframe.Float32Col("fb", []float32{3, 2, 4})
-	res, err = gframe.Lte(fa, fb, "lte")
+	res, err = gframe.Lte("lte", fa, fb)
 	s.Require().NoError(err)
 	col = res.(*gframe.BoolColumn)
 	s.False(col.Data()[0])
@@ -508,28 +508,28 @@ func (s *coltransformSuite) Test_ListColumn_UnsupportedEverywhere() {
 	_, err = gframe.Mul("prod", la, lb)
 	s.Require().Error(err)
 
-	_, err = gframe.Sub(la, lb, "diff")
+	_, err = gframe.Sub("diff", la, lb)
 	s.Require().Error(err)
 
-	_, err = gframe.Div(la, lb, "quot")
+	_, err = gframe.Div("quot", la, lb)
 	s.Require().Error(err)
 
-	_, err = gframe.Cast[float64](la, "a")
+	_, err = gframe.Cast[float64]("a", la)
 	s.Require().Error(err)
 
-	_, err = gframe.Equal(la, lb, "eq")
+	_, err = gframe.Eq("eq", la, lb)
 	s.Require().Error(err)
 
-	_, err = gframe.Gt(la, lb, "gt")
+	_, err = gframe.Gt("gt", la, lb)
 	s.Require().Error(err)
 
-	_, err = gframe.Lt(la, lb, "lt")
+	_, err = gframe.Lt("lt", la, lb)
 	s.Require().Error(err)
 
-	_, err = gframe.Gte(la, lb, "gte")
+	_, err = gframe.Gte("gte", la, lb)
 	s.Require().Error(err)
 
-	_, err = gframe.Lte(la, lb, "lte")
+	_, err = gframe.Lte("lte", la, lb)
 	s.Require().Error(err)
 
 	// RowMax, RowMin and RowMean skip unsupported columns without an error.

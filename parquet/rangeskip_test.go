@@ -139,7 +139,7 @@ func (suite *rangeSkipSuite) TestRowGroupSkippable() {
 	})
 }
 
-func (suite *rangeSkipSuite) TestScanParquet_FilterAcrossRowGroups_StillCorrect() {
+func (suite *rangeSkipSuite) TestScan_FilterAcrossRowGroups_StillCorrect() {
 	r, _ := writeParquetRowGroups(suite.T(), [][]basicRow{
 		{{"a", 1, 1.0, true}, {"b", 2, 2.0, false}},
 		{{"c", 10, 10.0, true}, {"d", 20, 20.0, false}},
@@ -149,13 +149,13 @@ func (suite *rangeSkipSuite) TestScanParquet_FilterAcrossRowGroups_StillCorrect(
 	path := filepath.Join(suite.T().TempDir(), "data.parquet")
 	suite.Require().NoError(os.WriteFile(path, data, 0o600))
 
-	df, err := ScanParquet(path, 100).
+	df, err := Scan(path).
 		Filter(lazy.Col("count").Gt(5)).
 		Select("name", "count").
 		Collect()
 
 	suite.Require().NoError(err)
-	suite.Equal([]string{"name", "count"}, df.Cols())
+	suite.Equal([]string{"name", "count"}, df.Columns())
 	suite.Equal(
 		[]string{"c", "d"},
 		getCol[*gframe.StringColumn](suite.T(), df, "name").Data(),

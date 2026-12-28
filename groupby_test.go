@@ -19,23 +19,23 @@ func (s *groupbySuite) mustDF(cols ...Column) *DataFrame {
 }
 
 func (s *groupbySuite) strings(df *DataFrame, col string) []string {
-	return Must(df.GetColumn(col)).(*StringColumn).Data()
+	return Must(df.Column(col)).(*StringColumn).Data()
 }
 
 func (s *groupbySuite) float64s(df *DataFrame, col string) []float64 {
-	return Must(df.GetColumn(col)).(*Float64Column).Data()
+	return Must(df.Column(col)).(*Float64Column).Data()
 }
 
 func (s *groupbySuite) float32s(df *DataFrame, col string) []float32 {
-	return Must(df.GetColumn(col)).(*Float32Column).Data()
+	return Must(df.Column(col)).(*Float32Column).Data()
 }
 
 func (s *groupbySuite) int64s(df *DataFrame, col string) []int64 {
-	return Must(df.GetColumn(col)).(*Int64Column).Data()
+	return Must(df.Column(col)).(*Int64Column).Data()
 }
 
 func (s *groupbySuite) dates(df *DataFrame, col string) []time.Time {
-	return Must(df.GetColumn(col)).(*DateColumn).Data()
+	return Must(df.Column(col)).(*DateColumn).Data()
 }
 
 func (s *groupbySuite) TestGroupByAgg() {
@@ -274,7 +274,7 @@ func (s *groupbySuite) TestGroupByAgg() {
 		)
 		s.Require().NoError(err)
 		for _, name := range []string{"min", "max"} {
-			c := Must(res.GetColumn(name)).(*Int64Column)
+			c := Must(res.Column(name)).(*Int64Column)
 			s.False(c.IsNull(0), name)
 			s.Equal(int64(1), c.Data()[0], name)
 			s.True(c.IsNull(1), name)
@@ -293,7 +293,7 @@ func (s *groupbySuite) TestGroupByAgg() {
 		)
 		s.Require().NoError(err)
 		for _, name := range []string{"min", "max"} {
-			c := Must(res.GetColumn(name)).(*Float64Column)
+			c := Must(res.Column(name)).(*Float64Column)
 			s.False(c.IsNull(0), name)
 			s.InDelta(2.0, c.Data()[0], 1e-9, name)
 			s.True(c.IsNull(1), name)
@@ -352,7 +352,7 @@ func (s *groupbySuite) TestGroupByAgg() {
 		)
 		s.Require().NoError(err)
 		s.Equal(2, res.NumRows())
-		s.Equal(4, res.NumCols()) // cat + n + total + avg
+		s.Equal(4, res.NumColumns()) // cat + n + total + avg
 
 		s.Equal([]float64{3, 2}, s.float64s(res, "n"))
 		s.InDeltaSlice([]float64{9, 6}, s.float64s(res, "total"), 1e-9)
@@ -439,7 +439,7 @@ func (s *groupbySuite) TestGroupByAgg() {
 		)
 		s.Require().NoError(err)
 		s.Equal(3, res.NumRows())
-		s.Equal(4, res.NumCols()) // cat + id + n + total
+		s.Equal(4, res.NumColumns()) // cat + id + n + total
 
 		// insertion order: (a,1), (a,2), (b,1)
 		s.Equal([]string{"a", "a", "b"}, s.strings(res, "cat"))

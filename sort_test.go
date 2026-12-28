@@ -50,7 +50,7 @@ func (s *sortSuite) TestInt64() {
 		s.Equal(
 			[]int64{-4, 1, 1, 2, 3, 4, 5, 6, 9},
 			gframe.Must(
-				res.GetColumn("id"),
+				res.Column("id"),
 			).(*gframe.Int64Column).Data(),
 		)
 	}
@@ -61,7 +61,7 @@ func (s *sortSuite) TestInt64() {
 		s.Equal(
 			[]int64{9, 6, 5, 4, 3, 2, 1, 1, -4},
 			gframe.Must(
-				res.GetColumn("id"),
+				res.Column("id"),
 			).(*gframe.Int64Column).Data(),
 		)
 	}
@@ -76,7 +76,7 @@ func (s *sortSuite) TestFloat64() {
 		s.Equal(
 			[]float64{-8.0, 1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 9.0},
 			gframe.Must(
-				res.GetColumn("score"),
+				res.Column("score"),
 			).(*gframe.Float64Column).Data(),
 		)
 	}
@@ -86,7 +86,7 @@ func (s *sortSuite) TestFloat64() {
 		s.Equal(
 			[]float64{9.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0, -8.0},
 			gframe.Must(
-				res.GetColumn("score"),
+				res.Column("score"),
 			).(*gframe.Float64Column).Data(),
 		)
 	}
@@ -106,7 +106,7 @@ func (s *sortSuite) TestFloat32() {
 		s.Equal(
 			[]float32{-8.0, 1.0, 3.0, 4.0, 5.0},
 			gframe.Must(
-				res.GetColumn("score"),
+				res.Column("score"),
 			).(*gframe.Float32Column).Data(),
 		)
 	}
@@ -116,7 +116,7 @@ func (s *sortSuite) TestFloat32() {
 		s.Equal(
 			[]float32{5.0, 4.0, 3.0, 1.0, -8.0},
 			gframe.Must(
-				res.GetColumn("score"),
+				res.Column("score"),
 			).(*gframe.Float32Column).Data(),
 		)
 	}
@@ -134,7 +134,7 @@ func (s *sortSuite) TestString() {
 				"eve", "fred", "ivan",
 			},
 			gframe.Must(
-				res.GetColumn("name"),
+				res.Column("name"),
 			).(*gframe.StringColumn).Data(),
 		)
 	}
@@ -148,7 +148,7 @@ func (s *sortSuite) TestString() {
 				"bob", "alice", "adam",
 			},
 			gframe.Must(
-				res.GetColumn("name"),
+				res.Column("name"),
 			).(*gframe.StringColumn).Data(),
 		)
 	}
@@ -168,7 +168,7 @@ func (s *sortSuite) TestDate() {
 		s.Equal(
 			[]time.Time{t2, t1, t3},
 			gframe.Must(
-				res.GetColumn("ts"),
+				res.Column("ts"),
 			).(*gframe.DateColumn).Data(),
 		)
 	}
@@ -178,7 +178,7 @@ func (s *sortSuite) TestDate() {
 		s.Equal(
 			[]time.Time{t3, t1, t2},
 			gframe.Must(
-				res.GetColumn("ts"),
+				res.Column("ts"),
 			).(*gframe.DateColumn).Data(),
 		)
 	}
@@ -196,7 +196,7 @@ func (s *sortSuite) TestBool() {
 		s.Equal(
 			[]bool{false, false, true, true},
 			gframe.Must(
-				res.GetColumn("flag"),
+				res.Column("flag"),
 			).(*gframe.BoolColumn).Data(),
 		)
 	}
@@ -206,7 +206,7 @@ func (s *sortSuite) TestBool() {
 		s.Equal(
 			[]bool{true, true, false, false},
 			gframe.Must(
-				res.GetColumn("flag"),
+				res.Column("flag"),
 			).(*gframe.BoolColumn).Data(),
 		)
 	}
@@ -227,7 +227,7 @@ func (s *sortSuite) TestPreservesNullability() {
 	res, err := df.Sort("id", true)
 	s.Require().NoError(err)
 
-	col := gframe.Must(res.GetColumn("v")).(*gframe.Float64Column)
+	col := gframe.Must(res.Column("v")).(*gframe.Float64Column)
 
 	s.True(col.IsNull(0))
 	s.False(col.IsNull(1))
@@ -249,7 +249,7 @@ func (s *sortSuite) TestPreservesNullability_Float32() {
 	res, err := df.Sort("id", true)
 	s.Require().NoError(err)
 
-	col := gframe.Must(res.GetColumn("v")).(*gframe.Float32Column)
+	col := gframe.Must(res.Column("v")).(*gframe.Float32Column)
 
 	s.True(col.IsNull(0))
 	s.False(col.IsNull(1))
@@ -278,7 +278,7 @@ func (s *sortSuite) TestListColumn_ReorderedAsBystander() {
 
 	s.Equal(
 		[][]int64{{10}, {20}, {30}},
-		gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column).Data(),
+		gframe.Must(res.Column("tags")).(*gframe.ListInt64Column).Data(),
 	)
 }
 
@@ -296,7 +296,7 @@ func (s *sortSuite) TestListColumn_ReorderedAsBystander_PreservesNullability() {
 	res, err := df.Sort("id", true)
 	s.Require().NoError(err)
 
-	col := gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column)
+	col := gframe.Must(res.Column("tags")).(*gframe.ListInt64Column)
 	s.True(col.IsNull(0))
 	s.False(col.IsNull(1))
 	s.False(col.IsNull(2))
@@ -318,8 +318,8 @@ func (s *sortSuite) TestMultiSort_TieBrokenBySecondKey() {
 	)
 	s.Require().NoError(err)
 
-	ids := gframe.Must(res.GetColumn("id")).(*gframe.Int64Column).Data()
-	names := gframe.Must(res.GetColumn("name")).(*gframe.StringColumn).Data()
+	ids := gframe.Must(res.Column("id")).(*gframe.Int64Column).Data()
+	names := gframe.Must(res.Column("name")).(*gframe.StringColumn).Data()
 
 	s.Equal([]int64{-4, 1, 1, 2, 3, 4, 5, 6, 9}, ids)
 	// "adam" before "alice" for the tied id=1
@@ -336,7 +336,7 @@ func (s *sortSuite) TestMultiSort_MixedDirections() {
 	)
 	s.Require().NoError(err)
 
-	names := gframe.Must(res.GetColumn("name")).(*gframe.StringColumn).Data()
+	names := gframe.Must(res.Column("name")).(*gframe.StringColumn).Data()
 
 	// "alice" before "adam" when tiebreaker is desc
 	s.Equal("alice", names[1])
@@ -353,8 +353,8 @@ func (s *sortSuite) TestMultiSort_SingleKey_EquivalentToSort() {
 	s.Require().NoError(err)
 
 	s.Equal(
-		gframe.Must(single.GetColumn("id")).(*gframe.Int64Column).Data(),
-		gframe.Must(multi.GetColumn("id")).(*gframe.Int64Column).Data(),
+		gframe.Must(single.Column("id")).(*gframe.Int64Column).Data(),
+		gframe.Must(multi.Column("id")).(*gframe.Int64Column).Data(),
 	)
 }
 

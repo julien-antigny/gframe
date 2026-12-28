@@ -26,7 +26,7 @@ import (
 )
 
 func main() {
-	totals, err := parquet.ScanParquet("orders.parquet").
+	totals, err := parquet.Scan("orders.parquet").
 		Filter(lazy.Col("status").Eq("paid")).
 		GroupBy("customer").
 		Agg(
@@ -65,7 +65,7 @@ Output:
 ### Classic
 
 ```go
-paid, err := df.Filter(gframe.Col("status").Equal("paid"))
+paid, err := df.Filter(gframe.Col("status").Eq("paid"))
 if err != nil {
     return err
 }
@@ -77,7 +77,7 @@ top, err := paid.Sort("amount", false) // descending
 
 ```go
 top, err := df.Pipe().
-    Filter(gframe.Col("status").Equal("paid")).
+    Filter(gframe.Col("status").Eq("paid")).
     Sort("amount", false).
     Head(10).
     Result()
@@ -86,7 +86,7 @@ top, err := df.Pipe().
 ### Lazy
 
 ```go
-paid, err := parquet.ScanParquet("orders.parquet").
+paid, err := parquet.Scan("orders.parquet").
     Filter(lazy.Col("status").Eq("paid")).
     Select("customer", "amount").
     Collect()

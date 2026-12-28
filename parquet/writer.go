@@ -16,8 +16,8 @@ import (
 func schemaFor(df *gframe.DataFrame) (*pq.Schema, error) {
 	group := pq.Group{}
 
-	for _, name := range df.Cols() {
-		col, err := df.GetColumn(name)
+	for _, name := range df.Columns() {
+		col, err := df.Column(name)
 		if err != nil {
 			return nil, err
 		}
@@ -126,7 +126,7 @@ func fillColumn(rows []pq.Row, leaf pq.LeafColumn, col gframe.Column) error {
 // rowsFor converts each row of df to a Parquet row.
 // Columns are placed at the index set by schema.
 func rowsFor(df *gframe.DataFrame, schema *pq.Schema) ([]pq.Row, error) {
-	cols := df.Cols()
+	cols := df.Columns()
 
 	rows := make([]pq.Row, df.NumRows())
 	for i := range rows {
@@ -141,7 +141,7 @@ func rowsFor(df *gframe.DataFrame, schema *pq.Schema) ([]pq.Row, error) {
 			)
 		}
 
-		col, err := df.GetColumn(name)
+		col, err := df.Column(name)
 		if err != nil {
 			return nil, err
 		}
@@ -174,7 +174,7 @@ func WriteTo(w io.Writer, df *gframe.DataFrame) error {
 	return writer.Close()
 }
 
-// Write writes df to a Parquet file at path.
+// Write writes df to a Parquet file at path, as a single row group.
 // It creates the file, or overwrites it if it exists.
 func Write(path string, df *gframe.DataFrame) error {
 	f, err := os.Create(path)

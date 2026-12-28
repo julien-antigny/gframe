@@ -96,6 +96,17 @@ func Optimize(plan LogicalPlan) (LogicalPlan, error) {
 			Aggs:  node.Aggs,
 		}, nil
 
+	case LimitPlan:
+		input, err := Optimize(node.Input)
+		if err != nil {
+			return nil, err
+		}
+
+		return LimitPlan{
+			Input: input,
+			N:     node.N,
+		}, nil
+
 	default:
 		return nil, fmt.Errorf("lazy: Optimize: unhandled plan node %T", plan)
 	}

@@ -37,7 +37,7 @@ func (df *DataFrame) GroupBy(cols ...string) *GroupedDataFrame {
 // groupBySingle handles the common case of one column.
 // It uses native map keys to avoid string conversions and extra allocations.
 func (df *DataFrame) groupBySingle(col string) *GroupedDataFrame {
-	c, err := df.GetColumn(col)
+	c, err := df.Column(col)
 	if err != nil {
 		return &GroupedDataFrame{
 			err: fmt.Errorf("groupby: unknown column %q", col),
@@ -141,7 +141,7 @@ func (df *DataFrame) groupBySingle(col string) *GroupedDataFrame {
 func (df *DataFrame) groupByMulti(cols []string) *GroupedDataFrame {
 	columns := make([]Column, len(cols))
 	for i, name := range cols {
-		c, err := df.GetColumn(name)
+		c, err := df.Column(name)
 		if err != nil {
 			return &GroupedDataFrame{
 				err: fmt.Errorf("groupby: unknown column %q", name),
@@ -248,7 +248,7 @@ func (g *GroupedDataFrame) buildKeyCols() ([]Column, error) {
 // So the key column is the source column restricted to these rows,
 // with its nulls.
 func (g *GroupedDataFrame) buildKeyCol(name string) (Column, error) {
-	src, err := g.df.GetColumn(name)
+	src, err := g.df.Column(name)
 	if err != nil {
 		return nil, fmt.Errorf("groupby: key column %q not found", name)
 	}

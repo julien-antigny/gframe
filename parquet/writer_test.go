@@ -50,7 +50,7 @@ func (suite *writerSuite) TestWrite_RoundTrip_AllTypesWithNulls() {
 	got, err := Read(path, 100)
 	suite.Require().NoError(err)
 
-	suite.ElementsMatch(df.Cols(), got.Cols())
+	suite.ElementsMatch(df.Columns(), got.Columns())
 	suite.Equal(3, got.NumRows())
 
 	wantName := name.(*gframe.StringColumn)
@@ -100,7 +100,7 @@ func (suite *writerSuite) TestWrite_EmptyDataFrame() {
 	got, err := Read(path, 100)
 	suite.Require().NoError(err)
 	suite.Equal(0, got.NumRows())
-	suite.Equal([]string{"n"}, got.Cols())
+	suite.Equal([]string{"n"}, got.Columns())
 }
 
 func (suite *writerSuite) TestWrite_ListColumn_Unsupported() {

@@ -77,20 +77,3 @@ func WriteStream(lf *gframe.LazyFrame, path string) error {
 
 	return err
 }
-
-// WriteParquet writes df to path as a single row group.
-// To write several row groups, call WriteChunk for each part of df,
-// or use WriteStream with a chunked LazyFrame.
-func WriteParquet(df *gframe.DataFrame, path string) error {
-	sink, err := NewSinkWriter(path)
-	if err != nil {
-		return err
-	}
-
-	err = sink.WriteChunk(df)
-	if closeErr := sink.Close(); err == nil {
-		err = closeErr
-	}
-
-	return err
-}
