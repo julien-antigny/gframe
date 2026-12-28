@@ -83,7 +83,8 @@ func readColumns(
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	// The file is only read, so a Close error cannot lose data.
+	defer func() { _ = f.Close() }()
 
 	stat, err := f.Stat()
 	if err != nil {
@@ -329,7 +330,7 @@ func readColumnChunk(
 		page, err := pages.ReadPage()
 		if err != nil {
 			if err != io.EOF {
-				pages.Close()
+				_ = pages.Close() // the read error matters more
 				return fmt.Errorf(
 					"parquet: reading page for column %q: %w",
 					leaf.name, err,
@@ -345,7 +346,7 @@ func readColumnChunk(
 			nn, err := vr.ReadValues(vals[:batch])
 			if nn == 0 && err != nil {
 				if err != io.EOF {
-					pages.Close()
+					_ = pages.Close() // the read error matters more
 					return fmt.Errorf(
 						"parquet: reading values for column %q: %w",
 						leaf.name, err,
@@ -413,7 +414,7 @@ func readColumnChunk(
 			}
 			if err != nil {
 				if err != io.EOF {
-					pages.Close()
+					_ = pages.Close() // the read error matters more
 					return fmt.Errorf(
 						"parquet: reading values for column %q: %w",
 						leaf.name, err,
@@ -423,8 +424,7 @@ func readColumnChunk(
 			}
 		}
 	}
-	pages.Close()
-	return nil
+	return pages.Close()
 }
 
 // buildDataFrame converts bufs into a DataFrame.
@@ -527,7 +527,8 @@ func scanChunks(
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	// The file is only read, so a Close error cannot lose data.
+	defer func() { _ = f.Close() }()
 
 	stat, err := f.Stat()
 	if err != nil {

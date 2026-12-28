@@ -2,6 +2,7 @@
 package parquet
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -182,8 +183,7 @@ func Write(path string, df *gframe.DataFrame) error {
 	}
 
 	if err := WriteTo(f, df); err != nil {
-		f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 
 	return f.Close()

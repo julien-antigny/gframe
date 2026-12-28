@@ -342,6 +342,8 @@ func (suite *joinSuite) TestJoin_Right_NullableBoolDate() {
 		gframe.Int64Col("id", []int64{1}),
 		gframe.StringCol("name", []string{"alice"}),
 	)
+	suite.Require().NoError(err)
+
 	right, err := gframe.New(
 		gframe.Int64Col("id", []int64{1, 2}),
 		gframe.BoolCol("flag", []bool{true, false}),
