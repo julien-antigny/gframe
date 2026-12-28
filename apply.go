@@ -252,15 +252,15 @@ func buildColumn[T any](
 ) (Column, error) {
 	switch d := any(data).(type) {
 	case []int64:
-		return Int64ColFromBitmap(name, d, valid, hasNulls), nil
+		return int64ColFromBitmap(name, d, valid, hasNulls), nil
 	case []float64:
-		return Float64ColFromBitmap(name, d, valid, hasNulls), nil
+		return float64ColFromBitmap(name, d, valid, hasNulls), nil
 	case []string:
-		return StringColFromBitmap(name, d, valid, hasNulls), nil
+		return stringColFromBitmap(name, d, valid, hasNulls), nil
 	case []bool:
-		return BoolColFromBitmap(name, d, valid, hasNulls), nil
+		return boolColFromBitmap(name, d, valid, hasNulls), nil
 	case []time.Time:
-		return DateColFromBitmap(name, d, valid, hasNulls), nil
+		return dateColFromBitmap(name, d, valid, hasNulls), nil
 	default:
 		return nil, fmt.Errorf("apply: unsupported output type %T", *new(T))
 	}
