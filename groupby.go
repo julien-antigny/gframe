@@ -191,94 +191,10 @@ func (df *DataFrame) groupByMulti(cols []string) *GroupedDataFrame {
 	}
 }
 
-// aggUpdateFunc adds row i to the state of group gid.
-type aggUpdateFunc = func(gid, i int)
-
-// aggResultFunc builds the result column from the group states.
-type aggResultFunc = func() (Column, error)
-
-// aggregator is the internal interface for GroupBy aggregations.
-type aggregator interface {
-	// stream binds the aggregation to a DataFrame and group state.
-	stream(
-		df *DataFrame, nGroups int, counts []int,
-	) (upd aggUpdateFunc, result aggResultFunc, err error)
-
-	// sourceColumn returns the input column read by the aggregation,
-	// or "" if none is required.
-	sourceColumn() string
-}
-
-// Aggregation describes a grouped aggregation and how it manages its state
-// in eager and streaming modes.
-type Aggregation[T any] struct {
-	col    string
-	out    string
-	bindFn func(
-		srcCol Column, state []T, counts []int,
-	) (aggUpdateFunc, aggResultFunc, error)
-
-	// growFn extends state to nGroups with the aggregation's starting value.
-	// nil means the zero value of T is a valid starting value.
-	growFn func(state []T, nGroups int) []T
-
-	// streamBindFn binds one chunk in streaming mode.
-	// nil means bindFn also works in streaming mode.
-	streamBindFn func(
-		srcCol Column, state []T,
-	) (aggUpdateFunc, aggResultFunc, error)
-}
-
-func (a Aggregation[T]) stream(
-	df *DataFrame, nGroups int, counts []int,
-) (aggUpdateFunc, aggResultFunc, error) {
-	var srcCol Column
-
-	if a.col != "" {
-		c, err := df.GetColumn(a.col)
-		if err != nil {
-			return nil, nil, fmt.Errorf("agg: unknown column %q", a.col)
-		}
-		srcCol = c
-	}
-	state := make([]T, nGroups)
-	return a.bindFn(srcCol, state, counts)
-}
-
-func (a Aggregation[T]) sourceColumn() string {
-	return a.col
-}
-
 // Agg applies the aggregations to each group and returns a new DataFrame.
-// It reads the rows once for all aggregations.
-// It skips this read if the group sizes are enough (e.g. CountAgg).
-func (g *GroupedDataFrame) Agg(aggs ...aggregator) (*DataFrame, error) {
+func (g *GroupedDataFrame) Agg(aggs ...Aggregator) (*DataFrame, error) {
 	if g.err != nil {
 		return nil, g.err
-	}
-
-	G := len(g.keys)
-	upds := make([]aggUpdateFunc, 0, len(aggs))
-	results := make([]aggResultFunc, len(aggs))
-
-	for j, a := range aggs {
-		upd, res, err := a.stream(g.df, G, g.counts)
-		if err != nil {
-			return nil, err
-		}
-		if upd != nil {
-			upds = append(upds, upd)
-		}
-		results[j] = res
-	}
-
-	// Read the rows only if at least one aggregation needs them.
-	if len(upds) > 0 {
-		for i, gid := range g.groupID {
-			for _, upd := range upds {
-				upd(gid, i)
-			}
-		}
 	}
 
 	keyCols, err := g.buildKeyCols()
@@ -288,13 +204,28 @@ func (g *GroupedDataFrame) Agg(aggs ...aggregator) (*DataFrame, error) {
 
 	cols := make([]Column, 0, len(keyCols)+len(aggs))
 	cols = append(cols, keyCols...)
-	for _, res := range results {
-		c, err := res()
+
+	for _, a := range aggs {
+		src, err := sourceOf(a, g.df)
+		if err != nil {
+			return nil, err
+		}
+
+		acc, err := a.newAccumulator(src)
+		if err != nil {
+			return nil, err
+		}
+
+		acc.resize(len(g.keys))
+		acc.add(src, g.groupID)
+
+		c, err := acc.column(a.out)
 		if err != nil {
 			return nil, err
 		}
 		cols = append(cols, c)
 	}
+
 	return New(cols...)
 }
 

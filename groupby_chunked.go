@@ -16,14 +16,12 @@ type keyBuilder interface {
 type typedKeyBuilder[T any] struct {
 	data  []T
 	valid []bool
-	// typed returns the typedCol inside a column of this type.
-	typed func(Column) *typedCol[T]
 	// newCol builds the nullable column, like Int64ColNullable.
 	newCol func(string, []T, []bool) (Column, error)
 }
 
 func (b *typedKeyBuilder[T]) capture(col Column, row int) {
-	c := b.typed(col)
+	c := col.(typedColumn[T]).typed()
 	b.data = append(b.data, c.data[row])
 	b.valid = append(b.valid, !c.IsNull(row))
 }
@@ -35,47 +33,17 @@ func (b *typedKeyBuilder[T]) build(name string) (Column, error) {
 func newKeyBuilder(col Column) (keyBuilder, error) {
 	switch col.(type) {
 	case *StringColumn:
-		return &typedKeyBuilder[string]{
-			typed: func(c Column) *typedCol[string] {
-				return &c.(*StringColumn).typedCol
-			},
-			newCol: StringColNullable,
-		}, nil
+		return &typedKeyBuilder[string]{newCol: StringColNullable}, nil
 	case *Int64Column:
-		return &typedKeyBuilder[int64]{
-			typed: func(c Column) *typedCol[int64] {
-				return &c.(*Int64Column).typedCol
-			},
-			newCol: Int64ColNullable,
-		}, nil
+		return &typedKeyBuilder[int64]{newCol: Int64ColNullable}, nil
 	case *Float64Column:
-		return &typedKeyBuilder[float64]{
-			typed: func(c Column) *typedCol[float64] {
-				return &c.(*Float64Column).typedCol
-			},
-			newCol: Float64ColNullable,
-		}, nil
+		return &typedKeyBuilder[float64]{newCol: Float64ColNullable}, nil
 	case *Float32Column:
-		return &typedKeyBuilder[float32]{
-			typed: func(c Column) *typedCol[float32] {
-				return &c.(*Float32Column).typedCol
-			},
-			newCol: Float32ColNullable,
-		}, nil
+		return &typedKeyBuilder[float32]{newCol: Float32ColNullable}, nil
 	case *BoolColumn:
-		return &typedKeyBuilder[bool]{
-			typed: func(c Column) *typedCol[bool] {
-				return &c.(*BoolColumn).typedCol
-			},
-			newCol: BoolColNullable,
-		}, nil
+		return &typedKeyBuilder[bool]{newCol: BoolColNullable}, nil
 	case *DateColumn:
-		return &typedKeyBuilder[time.Time]{
-			typed: func(c Column) *typedCol[time.Time] {
-				return &c.(*DateColumn).typedCol
-			},
-			newCol: DateColNullable,
-		}, nil
+		return &typedKeyBuilder[time.Time]{newCol: DateColNullable}, nil
 	case *ListInt64Column, *ListFloat64Column, *ListFloat32Column,
 		*ListStringColumn, *ListBoolColumn, *ListDateColumn:
 		return nil, fmt.Errorf(
@@ -90,35 +58,24 @@ func newKeyBuilder(col Column) (keyBuilder, error) {
 // It keeps only the state of each group, not the input rows.
 type streamGroupBy struct {
 	by          []string
-	aggs        []streamAggregator
+	aggs        []Aggregator
+	accs        []accumulator // created with the first chunk
 	groups      map[string]int
 	keyBuilders []keyBuilder
 	nGroups     int
 }
 
 // newStreamGroupBy creates a streaming group-by.
-// It returns an error if an aggregation does not support streaming.
 func newStreamGroupBy(
-	cols []string, aggs ...aggregator,
+	cols []string, aggs ...Aggregator,
 ) (*streamGroupBy, error) {
 	if len(cols) == 0 {
 		return nil, fmt.Errorf("groupby: no columns given")
 	}
 
-	streamAggs := make([]streamAggregator, len(aggs))
-	for i, a := range aggs {
-		sa, ok := a.(streamable)
-		if !ok {
-			return nil, fmt.Errorf(
-				"groupby: aggregation %T has no streaming implementation", a,
-			)
-		}
-		streamAggs[i] = sa.newStream()
-	}
-
 	return &streamGroupBy{
 		by:     append([]string(nil), cols...),
-		aggs:   streamAggs,
+		aggs:   append([]Aggregator(nil), aggs...),
 		groups: make(map[string]int),
 	}, nil
 }
@@ -169,19 +126,22 @@ func (g *streamGroupBy) foldChunk(chunk *DataFrame) error {
 		groupID[i] = gid
 	}
 
-	upds := make([]aggUpdateFunc, len(g.aggs))
 	for j, a := range g.aggs {
-		upd, err := a.bindChunk(chunk, g.nGroups)
+		src, err := sourceOf(a, chunk)
 		if err != nil {
 			return err
 		}
-		upds[j] = upd
-	}
 
-	for i, gid := range groupID {
-		for _, upd := range upds {
-			upd(gid, i)
+		if len(g.accs) < len(g.aggs) {
+			acc, err := a.newAccumulator(src)
+			if err != nil {
+				return err
+			}
+			g.accs = append(g.accs, acc)
 		}
+
+		g.accs[j].resize(g.nGroups)
+		g.accs[j].add(src, groupID)
 	}
 
 	return nil
@@ -206,8 +166,8 @@ func (g *streamGroupBy) finish() (*DataFrame, error) {
 		cols = append(cols, c)
 	}
 
-	for _, a := range g.aggs {
-		c, err := a.finish()
+	for j, a := range g.aggs {
+		c, err := g.accs[j].column(a.out)
 		if err != nil {
 			return nil, err
 		}

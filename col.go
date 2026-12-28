@@ -61,6 +61,19 @@ func (c *typedCol[T]) Len() int {
 	return len(c.data)
 }
 
+// typed returns c itself. It lets generic code reach the typedCol
+// inside a column, through the typedColumn interface.
+func (c *typedCol[T]) typed() *typedCol[T] {
+	return c
+}
+
+// typedColumn is a column of T values, like *Int64Column for int64.
+// Generic code reads the values with col.(typedColumn[T]).typed().data.
+type typedColumn[T any] interface {
+	Column
+	typed() *typedCol[T]
+}
+
 // IsNull reports whether the value at index i is null.
 func (c *typedCol[T]) IsNull(i int) bool {
 	return c.hasNulls && !c.valid.IsSet(i)

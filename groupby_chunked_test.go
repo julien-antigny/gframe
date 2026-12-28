@@ -11,21 +11,6 @@ type groupbyChunkedSuite struct {
 	suite.Suite
 }
 
-type fakeEagerOnlyAgg struct{}
-
-func (fakeEagerOnlyAgg) stream(
-	_ *DataFrame, _ int, _ []int,
-) (func(gid, i int), func() (Column, error), error) {
-	return nil, nil, nil
-}
-
-func (fakeEagerOnlyAgg) sourceColumn() string { return "" }
-
-func (s *groupbyChunkedSuite) TestNewStreamGroupBy_RejectsNonStreamable() {
-	_, err := newStreamGroupBy([]string{"region"}, fakeEagerOnlyAgg{})
-	s.Require().Error(err)
-}
-
 func (s *groupbyChunkedSuite) TestNewStreamGroupBy_NoColumns() {
 	_, err := newStreamGroupBy(nil, CountAgg("n"))
 	s.Require().Error(err)
@@ -34,7 +19,7 @@ func (s *groupbyChunkedSuite) TestNewStreamGroupBy_NoColumns() {
 // foldInChunks splits df into chunks of the given sizes and folds them
 // one at a time, like a real ScanChunks caller.
 func (s *groupbyChunkedSuite) foldInChunks(
-	df *DataFrame, sizes []int, by []string, aggs ...aggregator,
+	df *DataFrame, sizes []int, by []string, aggs ...Aggregator,
 ) *DataFrame {
 	sg, err := newStreamGroupBy(by, aggs...)
 	s.Require().NoError(err)
@@ -73,8 +58,8 @@ func (s *groupbyChunkedSuite) TestFoldChunk_MatchesEagerGroupBy_AllAggregations(
 	df, err := New(region, value, tag, when)
 	s.Require().NoError(err)
 
-	aggs := func() []aggregator {
-		return []aggregator{
+	aggs := func() []Aggregator {
+		return []Aggregator{
 			SumAgg("value", "sum"),
 			MeanAgg("value", "mean"),
 			MinAgg("value", "min"),
@@ -105,7 +90,7 @@ func (s *groupbyChunkedSuite) TestFoldChunk_CompositeKey() {
 	df, err := New(region, tier, value)
 	s.Require().NoError(err)
 
-	aggs := func() []aggregator { return []aggregator{SumAgg("value", "sum")} }
+	aggs := func() []Aggregator { return []Aggregator{SumAgg("value", "sum")} }
 
 	want, err := df.GroupBy("region", "tier").Agg(aggs()...)
 	s.Require().NoError(err)
@@ -124,7 +109,7 @@ func (s *groupbyChunkedSuite) TestFoldChunk_SingleChunk() {
 	df, err := New(region, value)
 	s.Require().NoError(err)
 
-	aggs := func() []aggregator { return []aggregator{SumAgg("value", "sum")} }
+	aggs := func() []Aggregator { return []Aggregator{SumAgg("value", "sum")} }
 
 	want, err := df.GroupBy("region").Agg(aggs()...)
 	s.Require().NoError(err)
@@ -141,7 +126,7 @@ func (s *groupbyChunkedSuite) TestFoldChunk_Float32Key() {
 	df, err := New(bucket, value)
 	s.Require().NoError(err)
 
-	aggs := func() []aggregator { return []aggregator{SumAgg("value", "sum")} }
+	aggs := func() []Aggregator { return []Aggregator{SumAgg("value", "sum")} }
 
 	want, err := df.GroupBy("bucket").Agg(aggs()...)
 	s.Require().NoError(err)
