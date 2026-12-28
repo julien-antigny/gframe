@@ -366,7 +366,7 @@ func evalExpr(e lazy.Expr, df *DataFrame) (Column, error) {
 	case lazy.ExprBuilder:
 		return evalExpr(node.Unwrap(), df)
 	case lazy.ColumnExpr:
-		return df.GetColumn(node.Name)
+		return df.Column(node.Name)
 	case lazy.BinaryExpr:
 		left, err := evalExpr(node.Left, df)
 		if err != nil {

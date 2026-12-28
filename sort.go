@@ -18,7 +18,7 @@ func (df *DataFrame) MultiSort(keys ...SortKey) (*DataFrame, error) {
 	lessFunctions := make([]func(int, int) bool, 0, len(keys))
 
 	for _, key := range keys {
-		col, err := df.GetColumn(key.Column)
+		col, err := df.Column(key.Column)
 		if err != nil {
 			return nil, fmt.Errorf("sort: column %q not found", key.Column)
 		}

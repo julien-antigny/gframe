@@ -95,7 +95,7 @@ func (c ColExpr) In(values ...any) Expr {
 // eval compares each row using the concrete type of the column.
 // Null rows never match.
 func (e CompareExpr) eval(df *DataFrame) (bitmap.Bitmap, error) {
-	col, err := df.GetColumn(e.col)
+	col, err := df.Column(e.col)
 	if err != nil {
 		return bitmap.Bitmap{}, fmt.Errorf("unknown column %q", e.col)
 	}
@@ -220,7 +220,7 @@ func evalStringCompare(
 
 // eval tests each non-null row of the column.
 func (e StringExpr) eval(df *DataFrame) (bitmap.Bitmap, error) {
-	col, err := df.GetColumn(e.col)
+	col, err := df.Column(e.col)
 	if err != nil {
 		return bitmap.Bitmap{}, fmt.Errorf("unknown column %q", e.col)
 	}
@@ -272,7 +272,7 @@ func toSet[T comparable](values []any) (map[T]struct{}, error) {
 
 // eval builds a typed set from e.values, then calls evalIn.
 func (e InExpr) eval(df *DataFrame) (bitmap.Bitmap, error) {
-	col, err := df.GetColumn(e.col)
+	col, err := df.Column(e.col)
 	if err != nil {
 		return bitmap.Bitmap{}, fmt.Errorf(
 			"unknown column %q", e.col,

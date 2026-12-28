@@ -85,7 +85,7 @@ func (suite *filterSuite) TestSimpleFloat64CompareExpr() {
 		suite.Equal(
 			[]float64{3.0},
 			gframe.Must(
-				got.GetColumn("val"),
+				got.Column("val"),
 			).(*gframe.Float64Column).Data(),
 		)
 	}
@@ -97,7 +97,7 @@ func (suite *filterSuite) TestSimpleFloat64CompareExpr() {
 		suite.Equal(
 			[]float64{1.0, 2.5},
 			gframe.Must(
-				got.GetColumn("val"),
+				got.Column("val"),
 			).(*gframe.Float64Column).Data(),
 		)
 	}
@@ -109,7 +109,7 @@ func (suite *filterSuite) TestSimpleFloat64CompareExpr() {
 		suite.Equal(
 			[]float64{3.0, 4.5},
 			gframe.Must(
-				got.GetColumn("val"),
+				got.Column("val"),
 			).(*gframe.Float64Column).Data(),
 		)
 	}
@@ -153,7 +153,7 @@ func (suite *filterSuite) TestOrExpr() {
 	suite.Equal(
 		[]int64{1, 5},
 		gframe.Must(
-			got.GetColumn("col"),
+			got.Column("col"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -171,7 +171,7 @@ func (suite *filterSuite) TestNotExpr() {
 	suite.Equal(
 		[]string{"foo", "baz"},
 		gframe.Must(
-			got.GetColumn("col"),
+			got.Column("col"),
 		).(*gframe.StringColumn).Data(),
 	)
 }
@@ -202,13 +202,13 @@ func (suite *filterSuite) TestNestedLogicalExpr() {
 	suite.Equal(
 		[]int64{30},
 		gframe.Must(
-			got.GetColumn("age"),
+			got.Column("age"),
 		).(*gframe.Int64Column).Data(),
 	)
 	suite.Equal(
 		[]string{"alice"},
 		gframe.Must(
-			got.GetColumn("name"),
+			got.Column("name"),
 		).(*gframe.StringColumn).Data(),
 	)
 }
@@ -228,19 +228,19 @@ func (suite *filterSuite) TestFilterPreservesAllColumns() {
 	suite.Equal(
 		[]int64{2, 3},
 		gframe.Must(
-			got.GetColumn("id"),
+			got.Column("id"),
 		).(*gframe.Int64Column).Data(),
 	)
 	suite.Equal(
 		[]string{"bob", "carol"},
 		gframe.Must(
-			got.GetColumn("name"),
+			got.Column("name"),
 		).(*gframe.StringColumn).Data(),
 	)
 	suite.Equal(
 		[]float64{7.0, 8.2},
 		gframe.Must(
-			got.GetColumn("score"),
+			got.Column("score"),
 		).(*gframe.Float64Column).Data(),
 	)
 }
@@ -265,7 +265,7 @@ func (suite *filterSuite) TestFilterNullableColumn() {
 	suite.Equal(
 		[]int64{1, 3, 5},
 		gframe.Must(
-			got.GetColumn("col"),
+			got.Column("col"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -332,7 +332,7 @@ func (suite *filterSuite) TestInString() {
 	suite.Equal(
 		[]string{"bot", "agent", "bot", "agent"},
 		gframe.Must(
-			got.GetColumn("kind"),
+			got.Column("kind"),
 		).(*gframe.StringColumn).Data(),
 	)
 }
@@ -352,7 +352,7 @@ func (suite *filterSuite) TestInInt64() {
 	suite.Equal(
 		[]int64{1, 3, 5},
 		gframe.Must(
-			got.GetColumn("id"),
+			got.Column("id"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -371,7 +371,7 @@ func (suite *filterSuite) TestInInt64AcceptsInt() {
 	suite.Equal(
 		[]int64{1, 3, 5},
 		gframe.Must(
-			got.GetColumn("id"),
+			got.Column("id"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -391,7 +391,7 @@ func (suite *filterSuite) TestInFloat64() {
 	suite.Equal(
 		[]float64{2.5, 4.5},
 		gframe.Must(
-			got.GetColumn("score"),
+			got.Column("score"),
 		).(*gframe.Float64Column).Data(),
 	)
 }
@@ -445,7 +445,7 @@ func (suite *filterSuite) TestInCombinedWithAnd() {
 	suite.Equal(
 		[]string{"agent", "bot"},
 		gframe.Must(
-			got.GetColumn("kind"),
+			got.Column("kind"),
 		).(*gframe.StringColumn).Data(),
 	)
 }
@@ -538,7 +538,7 @@ func (suite *filterSuite) TestSimpleFloat32CompareExpr() {
 		suite.Equal(
 			[]float32{3.0},
 			gframe.Must(
-				got.GetColumn("val"),
+				got.Column("val"),
 			).(*gframe.Float32Column).Data(),
 		)
 	}
@@ -550,7 +550,7 @@ func (suite *filterSuite) TestSimpleFloat32CompareExpr() {
 		suite.Equal(
 			[]float32{1.0, 2.5},
 			gframe.Must(
-				got.GetColumn("val"),
+				got.Column("val"),
 			).(*gframe.Float32Column).Data(),
 		)
 	}
@@ -562,7 +562,7 @@ func (suite *filterSuite) TestSimpleFloat32CompareExpr() {
 		suite.Equal(
 			[]float32{3.0, 4.5},
 			gframe.Must(
-				got.GetColumn("val"),
+				got.Column("val"),
 			).(*gframe.Float32Column).Data(),
 		)
 	}
@@ -583,7 +583,7 @@ func (suite *filterSuite) TestInFloat32() {
 	suite.Equal(
 		[]float32{2.5, 4.5},
 		gframe.Must(
-			got.GetColumn("score"),
+			got.Column("score"),
 		).(*gframe.Float32Column).Data(),
 	)
 }
@@ -612,7 +612,7 @@ func (suite *filterSuite) TestGroupBy_BoolKey() {
 	suite.Require().NoError(err)
 	suite.Equal(2, res.NumRows())
 
-	counts := gframe.Must(res.GetColumn("n")).(*gframe.Float64Column).Data()
+	counts := gframe.Must(res.Column("n")).(*gframe.Float64Column).Data()
 	// insertion order: true first (row 0), then false (row 1)
 	suite.Equal([]float64{3, 2}, counts)
 }

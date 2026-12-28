@@ -17,7 +17,7 @@ func schemaFor(df *gframe.DataFrame) (*pq.Schema, error) {
 	group := pq.Group{}
 
 	for _, name := range df.Cols() {
-		col, err := df.GetColumn(name)
+		col, err := df.Column(name)
 		if err != nil {
 			return nil, err
 		}
@@ -141,7 +141,7 @@ func rowsFor(df *gframe.DataFrame, schema *pq.Schema) ([]pq.Row, error) {
 			)
 		}
 
-		col, err := df.GetColumn(name)
+		col, err := df.Column(name)
 		if err != nil {
 			return nil, err
 		}

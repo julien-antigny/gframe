@@ -44,8 +44,8 @@ func (suite *joinSuite) TestJoin_Inner() {
 
 	suite.Equal(2, res.NumRows())
 
-	ids := gframe.Must(res.GetColumn("id")).(*gframe.Int64Column).Data()
-	names := gframe.Must(res.GetColumn("name")).(*gframe.StringColumn).Data()
+	ids := gframe.Must(res.Column("id")).(*gframe.Int64Column).Data()
+	names := gframe.Must(res.Column("name")).(*gframe.StringColumn).Data()
 	suite.Equal([]int64{1, 3}, ids)
 	suite.Equal([]string{"Alice", "Charlie"}, names)
 }
@@ -58,10 +58,10 @@ func (suite *joinSuite) TestJoin_Left() {
 
 	suite.Equal(3, res.NumRows())
 
-	ids := gframe.Must(res.GetColumn("id")).(*gframe.Int64Column).Data()
+	ids := gframe.Must(res.Column("id")).(*gframe.Int64Column).Data()
 	suite.Equal([]int64{1, 2, 3}, ids)
 
-	nameCol := gframe.Must(res.GetColumn("name")).(*gframe.StringColumn)
+	nameCol := gframe.Must(res.Column("name")).(*gframe.StringColumn)
 	suite.True(nameCol.IsNull(1))
 	suite.False(nameCol.IsNull(0))
 	suite.False(nameCol.IsNull(2))
@@ -75,10 +75,10 @@ func (suite *joinSuite) TestJoin_Right() {
 
 	suite.Equal(3, res.NumRows())
 
-	ids := gframe.Must(res.GetColumn("id")).(*gframe.Int64Column).Data()
+	ids := gframe.Must(res.Column("id")).(*gframe.Int64Column).Data()
 	suite.Equal([]int64{1, 3, 4}, ids)
 
-	totalCol := gframe.Must(res.GetColumn("total")).(*gframe.Float64Column)
+	totalCol := gframe.Must(res.Column("total")).(*gframe.Float64Column)
 	suite.True(totalCol.IsNull(2))
 }
 
@@ -109,7 +109,7 @@ func (suite *joinSuite) TestJoin_DuplicateKeys() {
 
 	suite.Equal(4, res.NumRows())
 
-	names := gframe.Must(res.GetColumn("name")).(*gframe.StringColumn).Data()
+	names := gframe.Must(res.Column("name")).(*gframe.StringColumn).Data()
 	suite.Equal([]string{"Alice", "Alicia", "Alice", "Alicia"}, names)
 }
 
@@ -139,7 +139,7 @@ func (suite *joinSuite) TestJoin_BoolColumn() {
 	suite.Equal(
 		[]bool{true, false},
 		gframe.Must(
-			res.GetColumn("active"),
+			res.Column("active"),
 		).(*gframe.BoolColumn).Data(),
 	)
 }
@@ -166,7 +166,7 @@ func (suite *joinSuite) TestJoin_DateColumn() {
 	suite.Equal(
 		[]time.Time{t1, t2},
 		gframe.Must(
-			res.GetColumn("created_at"),
+			res.Column("created_at"),
 		).(*gframe.DateColumn).Data(),
 	)
 }
@@ -189,11 +189,11 @@ func (suite *joinSuite) TestJoin_Float32Key() {
 
 	suite.Equal(
 		[]float32{1.5, 2.5},
-		gframe.Must(res.GetColumn("id")).(*gframe.Float32Column).Data(),
+		gframe.Must(res.Column("id")).(*gframe.Float32Column).Data(),
 	)
 	suite.Equal(
 		[]bool{true, false},
-		gframe.Must(res.GetColumn("active")).(*gframe.BoolColumn).Data(),
+		gframe.Must(res.Column("active")).(*gframe.BoolColumn).Data(),
 	)
 }
 
@@ -215,10 +215,10 @@ func (suite *joinSuite) TestJoin_Right_NullableFloat32() {
 
 	suite.Equal(2, res.NumRows())
 
-	score := gframe.Must(res.GetColumn("score")).(*gframe.Float32Column)
+	score := gframe.Must(res.Column("score")).(*gframe.Float32Column)
 	suite.Equal([]float32{9.5, 4.5}, score.Data())
 
-	name := gframe.Must(res.GetColumn("name")).(*gframe.StringColumn)
+	name := gframe.Must(res.Column("name")).(*gframe.StringColumn)
 	suite.False(name.IsNull(0))
 	suite.True(name.IsNull(1))
 }
@@ -258,10 +258,10 @@ func (suite *joinSuite) TestJoin_Right_NullableListColumn() {
 
 	suite.Equal(2, res.NumRows())
 
-	tags := gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column)
+	tags := gframe.Must(res.Column("tags")).(*gframe.ListInt64Column)
 	suite.Equal([][]int64{{1, 2}, {3}}, tags.Data())
 
-	name := gframe.Must(res.GetColumn("name")).(*gframe.StringColumn)
+	name := gframe.Must(res.Column("name")).(*gframe.StringColumn)
 	suite.False(name.IsNull(0))
 	suite.True(name.IsNull(1))
 }
@@ -283,7 +283,7 @@ func (suite *joinSuite) TestJoin_Left_NullableListColumn_UnmatchedRow() {
 
 	suite.Equal(2, res.NumRows())
 
-	tags := gframe.Must(res.GetColumn("tags")).(*gframe.ListInt64Column)
+	tags := gframe.Must(res.Column("tags")).(*gframe.ListInt64Column)
 	suite.False(tags.IsNull(0))
 	suite.Equal([]int64{1, 2}, tags.Data()[0])
 	suite.True(tags.IsNull(1)) // id=2 has no match in right, tags is null
@@ -313,22 +313,22 @@ func (suite *joinSuite) TestJoin_AllListTypes_PayloadColumn() {
 	suite.Require().NoError(err)
 	suite.Equal(2, res.NumRows())
 
-	f64 := gframe.Must(res.GetColumn("f64")).(*gframe.ListFloat64Column)
+	f64 := gframe.Must(res.Column("f64")).(*gframe.ListFloat64Column)
 	suite.False(f64.IsNull(0))
 	suite.Equal([]float64{1.5}, f64.Data()[0])
 	suite.True(f64.IsNull(1))
 
-	f32 := gframe.Must(res.GetColumn("f32")).(*gframe.ListFloat32Column)
+	f32 := gframe.Must(res.Column("f32")).(*gframe.ListFloat32Column)
 	suite.False(f32.IsNull(0))
 	suite.Equal([]float32{1.5}, f32.Data()[0])
 	suite.True(f32.IsNull(1))
 
-	str := gframe.Must(res.GetColumn("str")).(*gframe.ListStringColumn)
+	str := gframe.Must(res.Column("str")).(*gframe.ListStringColumn)
 	suite.False(str.IsNull(0))
 	suite.Equal([]string{"a"}, str.Data()[0])
 	suite.True(str.IsNull(1))
 
-	bl := gframe.Must(res.GetColumn("bl")).(*gframe.ListBoolColumn)
+	bl := gframe.Must(res.Column("bl")).(*gframe.ListBoolColumn)
 	suite.False(bl.IsNull(0))
 	suite.Equal([]bool{true}, bl.Data()[0])
 	suite.True(bl.IsNull(1))
@@ -357,18 +357,18 @@ func (suite *joinSuite) TestJoin_Right_NullableBoolDate() {
 	suite.Equal(2, res.NumRows())
 
 	name := gframe.Must(
-		res.GetColumn("name"),
+		res.Column("name"),
 	).(*gframe.StringColumn)
 	suite.False(name.IsNull(0))
 	suite.True(name.IsNull(1))
 
 	flag := gframe.Must(
-		res.GetColumn("flag"),
+		res.Column("flag"),
 	).(*gframe.BoolColumn)
 	suite.Equal([]bool{true, false}, flag.Data())
 
 	ts := gframe.Must(
-		res.GetColumn("ts"),
+		res.Column("ts"),
 	).(*gframe.DateColumn)
 	suite.Equal([]time.Time{t1, t2}, ts.Data())
 }

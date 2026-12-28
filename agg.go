@@ -38,7 +38,7 @@ func sourceOf(a Aggregator, df *DataFrame) (Column, error) {
 		return nil, nil
 	}
 
-	c, err := df.GetColumn(a.col)
+	c, err := df.Column(a.col)
 	if err != nil {
 		return nil, fmt.Errorf("agg: unknown column %q", a.col)
 	}

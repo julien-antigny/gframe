@@ -28,7 +28,7 @@ func (s *uniqueSuite) TestSingleColumn_String() {
 	s.ElementsMatch(
 		[]string{"alice", "bob", "charlie"},
 		gframe.Must(
-			res.GetColumn("name"),
+			res.Column("name"),
 		).(*gframe.StringColumn).Data(),
 	)
 }
@@ -46,7 +46,7 @@ func (s *uniqueSuite) TestSingleColumn_Int64() {
 	s.ElementsMatch(
 		[]int64{1, 2, 3},
 		gframe.Must(
-			res.GetColumn("id"),
+			res.Column("id"),
 		).(*gframe.Int64Column).Data(),
 	)
 }
@@ -64,7 +64,7 @@ func (s *uniqueSuite) TestSingleColumn_Float32() {
 	s.ElementsMatch(
 		[]float32{1.5, 2.5, 3.5},
 		gframe.Must(
-			res.GetColumn("score"),
+			res.Column("score"),
 		).(*gframe.Float32Column).Data(),
 	)
 }

@@ -89,8 +89,8 @@ func (df *DataFrame) Cols() []string {
 	return cols
 }
 
-// GetColumn returns the column with the given name, or an error if not found.
-func (df *DataFrame) GetColumn(name string) (Column, error) {
+// Column returns the column with the given name, or an error if not found.
+func (df *DataFrame) Column(name string) (Column, error) {
 	i, ok := df.index[name]
 	if !ok {
 		return nil, fmt.Errorf("column %q not found", name)
@@ -139,8 +139,8 @@ func (df *DataFrame) Concat(other *DataFrame) (*DataFrame, error) {
 	}
 
 	for _, col := range other.Cols() {
-		otherCol := Must(other.GetColumn(col))
-		dfCol, err := df.GetColumn(col)
+		otherCol := Must(other.Column(col))
+		dfCol, err := df.Column(col)
 		if err != nil {
 			return nil, fmt.Errorf(
 				"concat: column %q not found in left dataframe",
@@ -159,7 +159,7 @@ func (df *DataFrame) Concat(other *DataFrame) (*DataFrame, error) {
 
 	result := make([]Column, len(df.columns))
 	for i, col := range df.columns {
-		otherCol := Must(other.GetColumn(col.Name()))
+		otherCol := Must(other.Column(col.Name()))
 		result[i] = col.(internalColumn).concat(otherCol)
 	}
 
@@ -171,7 +171,7 @@ func (df *DataFrame) Select(names ...string) (*DataFrame, error) {
 	cols := make([]Column, 0, len(names))
 
 	for _, name := range names {
-		col, err := df.GetColumn(name)
+		col, err := df.Column(name)
 		if err != nil {
 			return nil, fmt.Errorf("select: column %q not found", name)
 		}
@@ -249,7 +249,7 @@ func (df *DataFrame) DropNulls() (*DataFrame, error) {
 	mask := bitmap.Full(df.nRows)
 
 	for _, name := range targets {
-		col := Must(df.GetColumn(name))
+		col := Must(df.Column(name))
 		mask = mask.And(col.(internalColumn).validMask())
 	}
 

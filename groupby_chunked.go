@@ -85,7 +85,7 @@ func newStreamGroupBy(
 func (g *streamGroupBy) foldChunk(chunk *DataFrame) error {
 	byCols := make([]Column, len(g.by))
 	for i, name := range g.by {
-		c, err := chunk.GetColumn(name)
+		c, err := chunk.Column(name)
 		if err != nil {
 			return fmt.Errorf("groupby: unknown column %q", name)
 		}

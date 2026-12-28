@@ -543,7 +543,7 @@ result, err := gframe.Float64ColNullable("result", out, valid)
 ## Column statistics
 
 ```go
-col, err := df.GetColumn("amount")
+col, err := df.Column("amount")
 if err != nil {
 	panic(err)
 }
@@ -560,7 +560,7 @@ vals, err := gframe.Unique[float64](col)
 ## Extract column values
 
 ```go
-col, err := df.GetColumn("amount")
+col, err := df.Column("amount")
 if err != nil {
 	panic(err)
 }
@@ -586,7 +586,7 @@ err := df.WriteSliceAsJSON(os.Stdout, 0, df.NumRows())
 ## Add a computed column
 
 ```go
-col := gframe.Must(df.GetColumn("amount"))
+col := gframe.Must(df.Column("amount"))
 
 amounts, err := gframe.Collect[float64](col)
 if err != nil {

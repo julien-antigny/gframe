@@ -30,7 +30,7 @@ const (
 // Column is the interface implemented by all column types.
 // Use type assertions to access typed data:
 //
-//	col, _ := df.GetColumn("price")
+//	col, _ := df.Column("price")
 //	prices := col.(*gframe.Float64Column).Data()
 //
 //sumtype:decl

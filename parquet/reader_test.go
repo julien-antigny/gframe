@@ -31,7 +31,7 @@ func writeParquet[T any](t *testing.T, rows []T) (*bytes.Reader, int64) {
 }
 
 func getCol[C gframe.Column](t *testing.T, df *gframe.DataFrame, name string) C {
-	col, err := df.GetColumn(name)
+	col, err := df.Column(name)
 	require.NoError(t, err, "column %q not found", name)
 
 	c, ok := col.(C)

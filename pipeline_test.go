@@ -20,15 +20,15 @@ func (s *pipelineSuite) mustDF(cols ...gframe.Column) *gframe.DataFrame {
 }
 
 func (s *pipelineSuite) int64s(df *gframe.DataFrame, col string) []int64 {
-	return gframe.Must(df.GetColumn(col)).(*gframe.Int64Column).Data()
+	return gframe.Must(df.Column(col)).(*gframe.Int64Column).Data()
 }
 
 func (s *pipelineSuite) strings(df *gframe.DataFrame, col string) []string {
-	return gframe.Must(df.GetColumn(col)).(*gframe.StringColumn).Data()
+	return gframe.Must(df.Column(col)).(*gframe.StringColumn).Data()
 }
 
 func (s *pipelineSuite) float64s(df *gframe.DataFrame, col string) []float64 {
-	return gframe.Must(df.GetColumn(col)).(*gframe.Float64Column).Data()
+	return gframe.Must(df.Column(col)).(*gframe.Float64Column).Data()
 }
 
 func (s *pipelineSuite) TestResult_NoOps() {

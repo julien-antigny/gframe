@@ -145,7 +145,7 @@ func ApplyCol[In, Out any](
 	colName, outName string, f func(In) (Out, error),
 ) ColBuilder {
 	return func(df *DataFrame) (Column, error) {
-		col, err := df.GetColumn(colName)
+		col, err := df.Column(colName)
 		if err != nil {
 			return nil, err
 		}

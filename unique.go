@@ -14,7 +14,7 @@ func (df *DataFrame) Unique(cols ...string) (*DataFrame, error) {
 	// Check the columns and prepare a key function for each one.
 	accessors := make([]func(i int) string, len(targets))
 	for k, name := range targets {
-		col, err := df.GetColumn(name)
+		col, err := df.Column(name)
 		if err != nil {
 			return nil, fmt.Errorf("unique: column %q not found", name)
 		}

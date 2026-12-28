@@ -231,11 +231,11 @@ func (suite *lazySuite) TestCollect() {
 		suite.Equal([]string{"b", "a"}, res.Cols())
 		suite.Equal(
 			[]int64{10, 20, 30, 40},
-			Must(res.GetColumn("b")).(*Int64Column).Data(),
+			Must(res.Column("b")).(*Int64Column).Data(),
 		)
 		suite.Equal(
 			[]int64{1, 2, 3, 4},
-			Must(res.GetColumn("a")).(*Int64Column).Data(),
+			Must(res.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -256,11 +256,11 @@ func (suite *lazySuite) TestCollect() {
 		suite.Equal([]string{"a", "b"}, res.Cols())
 		suite.Equal(
 			[]int64{3, 4},
-			Must(res.GetColumn("a")).(*Int64Column).Data(),
+			Must(res.Column("a")).(*Int64Column).Data(),
 		)
 		suite.Equal(
 			[]int64{30, 40},
-			Must(res.GetColumn("b")).(*Int64Column).Data(),
+			Must(res.Column("b")).(*Int64Column).Data(),
 		)
 	})
 
@@ -358,7 +358,7 @@ func (suite *lazySuite) TestCollect() {
 		)
 		suite.Equal(
 			[]int64{3, 4},
-			Must(result.GetColumn("a")).(*Int64Column).Data(),
+			Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -378,7 +378,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.True(src.scanCalled)
 		suite.Equal(
 			[]int64{3, 4},
-			Must(result.GetColumn("a")).(*Int64Column).Data(),
+			Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -399,7 +399,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.Require().NoError(err)
 		suite.ElementsMatch([]string{"a", "b", "c"}, result.Cols())
 		suite.Equal(
-			[]int64{3, 4}, Must(result.GetColumn("a")).(*Int64Column).Data(),
+			[]int64{3, 4}, Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -451,7 +451,7 @@ func (suite *lazySuite) TestCollect() {
 		suite.Require().NoError(err)
 		suite.True(src.scanRangeCalled)
 		suite.Equal(
-			[]int64{3, 4}, Must(result.GetColumn("a")).(*Int64Column).Data(),
+			[]int64{3, 4}, Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 
@@ -536,7 +536,7 @@ func (suite *lazySuite) TestCollect() {
 			Collect()
 		suite.Require().NoError(err)
 		suite.Equal(
-			[]int64{3, 4}, Must(result.GetColumn("a")).(*Int64Column).Data(),
+			[]int64{3, 4}, Must(result.Column("a")).(*Int64Column).Data(),
 		)
 	})
 }

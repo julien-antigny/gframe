@@ -21,11 +21,6 @@ type pair struct {
 	right int
 }
 
-// BenchBuildHash exposes buildHash for benchmarking.
-func BenchBuildHash(col Column) map[string][]int {
-	return buildHash(col)
-}
-
 // buildHash maps each key of col to the indices of the rows that have it.
 // Rows with a null key are left out: a null key matches no row.
 func buildHash(col Column) map[string][]int {
@@ -94,11 +89,11 @@ func probe(leftCol, rightCol Column, hash map[string][]int, jt JoinType) []pair 
 func (left *DataFrame) Join(
 	right *DataFrame, on string, jt JoinType,
 ) (*DataFrame, error) {
-	leftCol, err := left.GetColumn(on)
+	leftCol, err := left.Column(on)
 	if err != nil {
 		return nil, fmt.Errorf("join: column %q not found in left", on)
 	}
-	rightCol, err := right.GetColumn(on)
+	rightCol, err := right.Column(on)
 	if err != nil {
 		return nil, fmt.Errorf("join: column %q not found in right", on)
 	}
@@ -120,10 +115,10 @@ func assembleResult(
 	cols := make([]Column, 0, left.NumCols()+right.NumCols()-1)
 
 	for _, name := range left.Cols() {
-		src := Must(left.GetColumn(name))
+		src := Must(left.Column(name))
 		if name == on {
 			// Key column: the left key, or the right key if no left row.
-			rightSrc := Must(right.GetColumn(on))
+			rightSrc := Must(right.Column(on))
 			cols = append(cols, gatherKeyCol(src, rightSrc, pairs))
 		} else {
 			cols = append(cols, gatherCol(src, pairs, true))
@@ -134,7 +129,7 @@ func assembleResult(
 		if name == on {
 			continue
 		}
-		src := Must(right.GetColumn(name))
+		src := Must(right.Column(name))
 		cols = append(cols, gatherCol(src, pairs, false))
 	}
 
