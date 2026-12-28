@@ -86,7 +86,7 @@ func (suite *scanSuite) TestScan() {
 			{"carol", 3, 3.5, true},
 		})
 
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			Filter(lazy.Col("count").Gt(1)).
 			Select("name", "count").
 			Collect()
@@ -110,7 +110,7 @@ func (suite *scanSuite) TestScan() {
 			{"bob", 2, 2.5, false},
 		})
 
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			Filter(lazy.Col("count").Gt(1)).
 			Collect()
 
@@ -130,7 +130,7 @@ func (suite *scanSuite) TestScan() {
 			{"alice", 1, 1.5, true},
 		})
 
-		df, err := Scan(path, 100).Collect()
+		df, err := Scan(path).Collect()
 
 		suite.Require().NoError(err)
 		suite.Equal(1, df.NumRows())
@@ -147,7 +147,7 @@ func (suite *scanSuite) TestScan() {
 		// count > 10 AND count < 5 is unsatisfiable: the optimizer folds it
 		// to Lit(false) and Collect resolves it via Source.ScanLimit(cols, 0)
 		// instead of reading the file's rows.
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			Filter(lazy.Col("count").Gt(10).And(lazy.Col("count").Lt(5))).
 			Select("name", "count").
 			Collect()
@@ -183,7 +183,7 @@ func (suite *scanSuite) TestScan() {
 			{"bob", 2, 2.5, false},
 		})
 
-		df, err := Scan(path, 0).Collect()
+		df, err := Scan(path).Limit(0).Collect()
 
 		suite.Require().NoError(err)
 		suite.Equal(0, df.NumRows())
@@ -327,7 +327,7 @@ func (suite *scanSuite) TestGroupBy() {
 	suite.Run("chunked path, directly on scan", func() {
 		path := groupByFixture(suite.T())
 
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			GroupBy("kind").
 			Agg(gframe.SumAgg("value", "sum"), gframe.CountAgg("n")).
 			Collect()
@@ -352,7 +352,7 @@ func (suite *scanSuite) TestGroupBy() {
 	suite.Run("chunked path, with filter between scan and group by", func() {
 		path := groupByFixture(suite.T())
 
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			Filter(lazy.Col("value").Gt(1.0)).
 			GroupBy("kind").
 			Agg(gframe.SumAgg("value", "sum")).
@@ -374,7 +374,7 @@ func (suite *scanSuite) TestGroupBy() {
 	suite.Run("select after agg, chunked path, with filter", func() {
 		path := groupByFixture(suite.T())
 
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			Filter(lazy.Col("value").Gt(1.0)).
 			GroupBy("kind").
 			Agg(gframe.SumAgg("value", "sum"), gframe.CountAgg("n")).
@@ -419,7 +419,7 @@ func (suite *scanSuite) TestGroupBy() {
 	suite.Run("select after agg, chunked path", func() {
 		path := groupByFixture(suite.T())
 
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			GroupBy("kind").
 			Agg(gframe.SumAgg("value", "sum"), gframe.CountAgg("n")).
 			Select("sum").
@@ -439,7 +439,7 @@ func (suite *scanSuite) TestGroupBy() {
 	suite.Run("empty file returns schema-correct empty result", func() {
 		path := writeParquetFileRowGroups(suite.T(), [][]groupRow{})
 
-		df, err := Scan(path, 100).
+		df, err := Scan(path).
 			GroupBy("kind").
 			Agg(gframe.SumAgg("value", "sum"), gframe.CountAgg("n")).
 			Collect()

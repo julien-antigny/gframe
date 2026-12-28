@@ -114,12 +114,12 @@ lazy.Col("amount").Gt(10.0).And(lazy.Col("status").Eq("paid"))
 lazy.Col("a").Add(lazy.Col("b")).Gt(5) // arithmetic is supported
 ```
 
-The row limit of `Scan` is optional. Pass 0 to get only the schema.
+Call `Limit` to read only the first rows. `Limit(0)` gives only the schema.
 
 ```go
-parquet.Scan("orders.parquet")        // no limit
-parquet.Scan("orders.parquet", 1_000) // first 1,000 rows
-parquet.Scan("orders.parquet", 0)     // schema only
+parquet.Scan("orders.parquet")              // all rows
+parquet.Scan("orders.parquet").Limit(1_000) // first 1,000 rows
+parquet.Scan("orders.parquet").Limit(0)     // schema only
 ```
 
 Call `df.Lazy()` to turn an existing `*DataFrame` into a `LazyFrame`.

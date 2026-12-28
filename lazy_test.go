@@ -795,6 +795,53 @@ func (suite *lazySuite) TestEvalExprArithmetic() {
 	})
 }
 
+func (suite *lazySuite) TestLimit() {
+	df := Must(New(Int64Col("v", []int64{1, 2, 3, 4})))
+
+	suite.Run("keeps the first n rows", func() {
+		got, err := df.Lazy().Limit(2).Collect()
+		suite.Require().NoError(err)
+
+		want := Must(New(Int64Col("v", []int64{1, 2})))
+		suite.True(want.Equal(got), "got:\n%v", got)
+	})
+
+	suite.Run("keeps every row if n is larger", func() {
+		got, err := df.Lazy().Limit(10).Collect()
+		suite.Require().NoError(err)
+		suite.True(df.Equal(got), "got:\n%v", got)
+	})
+
+	suite.Run("applies after the filter", func() {
+		got, err := df.
+			Lazy().
+			Filter(lazy.Col("v").Gt(lazy.Lit(int64(1)))).
+			Limit(2).
+			Collect()
+		suite.Require().NoError(err)
+
+		want := Must(New(Int64Col("v", []int64{2, 3})))
+		suite.True(want.Equal(got), "got:\n%v", got)
+	})
+
+	suite.Run("reads only n rows from a limited source", func() {
+		src := &limitedSource{df: df}
+
+		got, err := NewLazyFrame(src).Limit(0).Collect()
+		suite.Require().NoError(err)
+
+		suite.True(src.scanLimitCalled)
+		suite.False(src.scanCalled)
+		suite.Equal(0, got.NumRows())
+		suite.Equal([]string{"v"}, got.Cols())
+	})
+
+	suite.Run("rejects a negative limit", func() {
+		_, err := df.Lazy().Limit(-1).Collect()
+		suite.Require().EqualError(err, "lazy: negative limit -1")
+	})
+}
+
 func TestLazy(t *testing.T) {
 	suite.Run(t, &lazySuite{})
 }

@@ -149,7 +149,7 @@ func (suite *rangeSkipSuite) TestScan_FilterAcrossRowGroups_StillCorrect() {
 	path := filepath.Join(suite.T().TempDir(), "data.parquet")
 	suite.Require().NoError(os.WriteFile(path, data, 0o600))
 
-	df, err := Scan(path, 100).
+	df, err := Scan(path).
 		Filter(lazy.Col("count").Gt(5)).
 		Select("name", "count").
 		Collect()

@@ -39,7 +39,7 @@ func (suite *sinkSuite) TestWriteStream_StreamingWrite_OneRowGroupPerChunk() {
 	dst := filepath.Join(suite.T().TempDir(), "sunk.parquet")
 
 	err := WriteStream(
-		Scan(src, 100).
+		Scan(src).
 			Filter(lazy.Col("value").Gt(1.0)).
 			Select("kind", "value"),
 		dst,
@@ -68,7 +68,7 @@ func (suite *sinkSuite) TestWriteStream_GroupBy_SingleRowGroup() {
 	dst := filepath.Join(suite.T().TempDir(), "sunk_grouped.parquet")
 
 	err := WriteStream(
-		Scan(src, 100).
+		Scan(src).
 			GroupBy("kind").
 			Agg(gframe.SumAgg("value", "sum")),
 		dst,
@@ -99,7 +99,7 @@ func (suite *sinkSuite) TestWriteStream_ChunkFilteredToZeroRows() {
 	// value > 3 drops all the rows of the first row group
 	// ("a",1 / "b",2 / "a",3). WriteChunk must accept this empty chunk.
 	err := WriteStream(
-		Scan(src, 100).
+		Scan(src).
 			Filter(lazy.Col("value").Gt(3.0)).
 			Select("kind", "value"),
 		dst,
@@ -121,7 +121,7 @@ func (suite *sinkSuite) TestWriteStream_EmptySource_ProducesSchemaCorrectEmptyFi
 	dst := filepath.Join(suite.T().TempDir(), "sunk_empty.parquet")
 
 	err := WriteStream(
-		Scan(src, 100).Select("kind", "value"),
+		Scan(src).Select("kind", "value"),
 		dst,
 	)
 	suite.Require().NoError(err)

@@ -19,7 +19,7 @@ func (suite *collectChunksSuite) TestCollectChunks_FilterSelect_OnePerRowGroup()
 
 	var calls int
 	var totalRows int
-	err := Scan(path, 100).
+	err := Scan(path).
 		Filter(lazy.Col("value").Gt(1.0)).
 		Select("kind").
 		CollectChunks(func(chunk *gframe.DataFrame) error {
@@ -40,7 +40,7 @@ func (suite *collectChunksSuite) TestCollectChunks_GroupBy_SingleCall() {
 	path := groupByFixture(suite.T())
 
 	var calls int
-	err := Scan(path, 100).
+	err := Scan(path).
 		GroupBy("kind").
 		Agg(gframe.SumAgg("value", "sum")).
 		CollectChunks(func(chunk *gframe.DataFrame) error {
@@ -76,7 +76,7 @@ func (suite *collectChunksSuite) TestCollectChunks_ErrorStopsImmediately() {
 
 	sentinel := errors.New("stop here")
 	var calls int
-	err := Scan(path, 100).
+	err := Scan(path).
 		Select("kind").
 		CollectChunks(func(chunk *gframe.DataFrame) error {
 			calls++
@@ -95,7 +95,7 @@ func (suite *collectChunksSuite) TestCollectChunks_EmptyFile_CallsFnOnceWithEmpt
 
 	var calls int
 	var got *gframe.DataFrame
-	err := Scan(path, 100).
+	err := Scan(path).
 		Filter(lazy.Col("value").Gt(1.0)).
 		Select("kind").
 		CollectChunks(func(chunk *gframe.DataFrame) error {
