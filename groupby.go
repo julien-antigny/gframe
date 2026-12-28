@@ -2,7 +2,8 @@ package gframe
 
 import (
 	"fmt"
-	"time"
+
+	"github.com/julien-antigny/gframe/internal/bitmap"
 )
 
 // GroupedDataFrame is the result of GroupBy.
@@ -49,17 +50,37 @@ func (df *DataFrame) groupBySingle(col string) *GroupedDataFrame {
 
 	keys, counts := []int{}, []int{}
 
+	// newGroup creates a group whose key is the key of row i.
+	newGroup := func(i int) int {
+		keys = append(keys, i)
+		counts = append(counts, 0)
+		return len(keys) - 1
+	}
+
+	// A null key forms its own group. It never joins the group of a value,
+	// even the zero value stored under the null.
+	nullGroup := -1
+	nullGroupOf := func(i int) int {
+		if nullGroup < 0 {
+			nullGroup = newGroup(i)
+		}
+		return nullGroup
+	}
+
 	switch tc := c.(type) {
 	case *StringColumn:
 		gm := make(map[string]int, hint)
 		for i := range N {
-			k := tc.data[i]
-			g, ok := gm[k]
-			if !ok {
-				g = len(keys)
-				gm[k] = g
-				keys = append(keys, i)
-				counts = append(counts, 0)
+			var g int
+			if tc.IsNull(i) {
+				g = nullGroupOf(i)
+			} else {
+				k := tc.data[i]
+				var ok bool
+				if g, ok = gm[k]; !ok {
+					g = newGroup(i)
+					gm[k] = g
+				}
 			}
 			groupID[i] = g
 			counts[g]++
@@ -67,13 +88,16 @@ func (df *DataFrame) groupBySingle(col string) *GroupedDataFrame {
 	case *Int64Column:
 		gm := make(map[int64]int, hint)
 		for i := range N {
-			k := tc.data[i]
-			g, ok := gm[k]
-			if !ok {
-				g = len(keys)
-				gm[k] = g
-				keys = append(keys, i)
-				counts = append(counts, 0)
+			var g int
+			if tc.IsNull(i) {
+				g = nullGroupOf(i)
+			} else {
+				k := tc.data[i]
+				var ok bool
+				if g, ok = gm[k]; !ok {
+					g = newGroup(i)
+					gm[k] = g
+				}
 			}
 			groupID[i] = g
 			counts[g]++
@@ -81,13 +105,16 @@ func (df *DataFrame) groupBySingle(col string) *GroupedDataFrame {
 	case *Float64Column, *Float32Column, *BoolColumn, *DateColumn:
 		gm := make(map[string]int, hint)
 		for i := range N {
-			k := keyOf(c, i)
-			g, ok := gm[k]
-			if !ok {
-				g = len(keys)
-				gm[k] = g
-				keys = append(keys, i)
-				counts = append(counts, 0)
+			var g int
+			if c.IsNull(i) {
+				g = nullGroupOf(i)
+			} else {
+				k := keyOf(c, i)
+				var ok bool
+				if g, ok = gm[k]; !ok {
+					g = newGroup(i)
+					gm[k] = g
+				}
 			}
 			groupID[i] = g
 			counts[g]++
@@ -286,56 +313,19 @@ func (g *GroupedDataFrame) buildKeyCols() ([]Column, error) {
 }
 
 // buildKeyCol builds the key column name, with one value per group.
+// g.keys holds the first row of each group, in increasing order.
+// So the key column is the source column restricted to these rows,
+// with its nulls.
 func (g *GroupedDataFrame) buildKeyCol(name string) (Column, error) {
 	src, err := g.df.GetColumn(name)
 	if err != nil {
 		return nil, fmt.Errorf("groupby: key column %q not found", name)
 	}
 
-	n := len(g.keys)
-
-	switch c := src.(type) {
-	case *StringColumn:
-		data := make([]string, n)
-		for i, row := range g.keys {
-			data[i] = c.data[row]
-		}
-		return StringCol(name, data), nil
-	case *Int64Column:
-		data := make([]int64, n)
-		for i, row := range g.keys {
-			data[i] = c.data[row]
-		}
-		return Int64Col(name, data), nil
-	case *Float64Column:
-		data := make([]float64, n)
-		for i, row := range g.keys {
-			data[i] = c.data[row]
-		}
-		return Float64Col(name, data), nil
-	case *Float32Column:
-		data := make([]float32, n)
-		for i, row := range g.keys {
-			data[i] = c.data[row]
-		}
-		return Float32Col(name, data), nil
-	case *DateColumn:
-		data := make([]time.Time, n)
-		for i, row := range g.keys {
-			data[i] = c.data[row]
-		}
-		return DateCol(name, data), nil
-	case *BoolColumn:
-		data := make([]bool, n)
-		for i, row := range g.keys {
-			data[i] = c.data[row]
-		}
-		return BoolCol(name, data), nil
-	case *ListInt64Column, *ListFloat64Column, *ListFloat32Column,
-		*ListStringColumn, *ListBoolColumn, *ListDateColumn:
-		// unreachable: groupBySingle and groupByMulti already reject
-		// list columns as group keys.
+	mask := bitmap.New(g.df.nRows)
+	for _, row := range g.keys {
+		mask.Set(row)
 	}
 
-	panic(fmt.Sprintf("groupby: unsupported key column type %T", src))
+	return src.(internalColumn).slice(mask), nil
 }
