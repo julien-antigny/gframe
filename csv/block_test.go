@@ -13,6 +13,9 @@ type blockSuite struct {
 
 var idName = schema{{"id", gframe.Int64}, {"name", gframe.String}}
 
+// comma is the default format.
+var comma = newFormat(Options{})
+
 func (s *blockSuite) TestToDataFrame() {
 	tests := []struct {
 		name       string
@@ -70,7 +73,9 @@ func (s *blockSuite) TestToDataFrame() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			got, err := block(tt.block).toDataFrame(idName, tt.skipHeader, 1)
+			got, err := block(tt.block).toDataFrame(
+				idName, comma, tt.skipHeader, 1,
+			)
 			s.Require().NoError(err)
 			s.True(tt.want.Equal(got), "expected:\n%v\ngot:\n%v", tt.want, got)
 		})
@@ -79,7 +84,7 @@ func (s *blockSuite) TestToDataFrame() {
 
 func (s *blockSuite) TestToDataFrame_BadValue() {
 	// The block starts at line 10 of the file: x is on line 11.
-	_, err := block("1,bob\nx,ann\n").toDataFrame(idName, false, 10)
+	_, err := block("1,bob\nx,ann\n").toDataFrame(idName, comma, false, 10)
 	s.Require().EqualError(
 		err, `line 11, column "id": cannot parse "x" as int64`,
 	)
@@ -87,8 +92,25 @@ func (s *blockSuite) TestToDataFrame_BadValue() {
 
 func (s *blockSuite) TestToDataFrame_WrongFieldCount() {
 	// The block starts at line 3 of the file.
-	_, err := block("1,bob\n2,ann,3\n").toDataFrame(idName, false, 3)
+	_, err := block("1,bob\n2,ann,3\n").toDataFrame(idName, comma, false, 3)
 	s.Require().EqualError(err, "record on line 4: wrong number of fields")
+}
+
+func (s *blockSuite) TestToDataFrame_NullValues() {
+	got, err := block("NA,bob\n2,NULL\n3,\n").toDataFrame(
+		idName, format{sep: ',', nulls: []string{"NA", "NULL"}}, false, 1,
+	)
+	s.Require().NoError(err)
+
+	want := gframe.Must(gframe.New(
+		gframe.Must(gframe.Int64ColNullable(
+			"id", []int64{0, 2, 3}, []bool{false, true, true},
+		)),
+		gframe.Must(gframe.StringColNullable(
+			"name", []string{"bob", "", ""}, []bool{true, false, false},
+		)),
+	))
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 }
 
 func TestBlock(t *testing.T) {

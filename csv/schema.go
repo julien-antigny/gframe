@@ -1,8 +1,6 @@
 package csv
 
 import (
-	"bytes"
-	stdcsv "encoding/csv"
 	"errors"
 	"fmt"
 	"io"
@@ -25,8 +23,8 @@ type column struct {
 
 // inferSchema reads the header of b, then guesses the type of each column
 // from its first sampleRows rows. An empty block gives an empty schema.
-func inferSchema(b block) (schema, error) {
-	r := stdcsv.NewReader(bytes.NewReader(b))
+func inferSchema(b block, f format) (schema, error) {
+	r := f.newReader(b)
 
 	header, err := r.Read()
 	if errors.Is(err, io.EOF) {
@@ -47,7 +45,7 @@ func inferSchema(b block) (schema, error) {
 		}
 
 		for i, v := range record {
-			if !isNull(v) {
+			if !f.isNull(v) {
 				values[i] = append(values[i], v)
 			}
 		}
@@ -78,8 +76,4 @@ func (s schema) withTypes(types map[string]gframe.DType) (schema, error) {
 		result[i].dtype = types[name]
 	}
 	return result, nil
-}
-
-func isNull(s string) bool {
-	return s == ""
 }

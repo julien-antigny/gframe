@@ -15,11 +15,12 @@ type block []byte
 
 // toDataFrame converts the rows of b to a DataFrame with the columns of s.
 // If skipHeader is true, the first line of b is the header: it is skipped.
-// firstLine is the line number of b in the file, used in errors.
+// f says how the cells are written. firstLine is the line number of b
+// in the file, used in errors.
 func (b block) toDataFrame(
-	s schema, skipHeader bool, firstLine int,
+	s schema, f format, skipHeader bool, firstLine int,
 ) (*gframe.DataFrame, error) {
-	r := stdcsv.NewReader(bytes.NewReader(b))
+	r := f.newReader(b)
 	r.FieldsPerRecord = len(s)
 	r.ReuseRecord = true
 
@@ -50,6 +51,10 @@ func (b block) toDataFrame(
 		}
 
 		for i, v := range record {
+			if f.isNull(v) {
+				builders[i].addNull()
+				continue
+			}
 			if err := builders[i].add(v); err != nil {
 				line, _ := r.FieldPos(i)
 				return nil, fmt.Errorf(

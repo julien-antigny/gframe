@@ -42,8 +42,10 @@ func allParse[T any](values []string, parse func(string) (T, error)) bool {
 
 // columnBuilder builds a column one cell at a time.
 type columnBuilder interface {
-	// add converts s and appends it. An empty cell is null.
+	// add converts s and appends it.
 	add(s string) error
+	// addNull appends a null.
+	addNull()
 	// build returns the column, named name.
 	build(name string) (gframe.Column, error)
 }
@@ -108,14 +110,6 @@ func newTypedBuilder[T any](
 }
 
 func (b *typedBuilder[T]) add(s string) error {
-	if isNull(s) {
-		var zero T
-		b.data = append(b.data, zero)
-		b.valid = append(b.valid, false)
-		b.hasNulls = true
-		return nil
-	}
-
 	v, err := b.parse(s)
 	if err != nil {
 		return err
@@ -123,6 +117,13 @@ func (b *typedBuilder[T]) add(s string) error {
 	b.data = append(b.data, v)
 	b.valid = append(b.valid, true)
 	return nil
+}
+
+func (b *typedBuilder[T]) addNull() {
+	var zero T
+	b.data = append(b.data, zero)
+	b.valid = append(b.valid, false)
+	b.hasNulls = true
 }
 
 func (b *typedBuilder[T]) build(name string) (gframe.Column, error) {

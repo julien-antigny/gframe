@@ -113,6 +113,44 @@ func (s *readSuite) TestReadFrom_ErrorGivesTheLineInTheFile() {
 	}
 }
 
+func (s *readSuite) TestReadFrom_NullValues() {
+	input := "id,city\n1,Paris\nNA,NA\n3,\n"
+
+	got, err := ReadFrom(strings.NewReader(input), &Options{
+		NullValues: []string{"NA"},
+	})
+	s.Require().NoError(err)
+
+	want := gframe.Must(gframe.New(
+		gframe.Must(gframe.Int64ColNullable(
+			"id", []int64{1, 0, 3}, []bool{true, false, true},
+		)),
+		gframe.Must(gframe.StringColNullable(
+			"city", []string{"Paris", "", ""}, []bool{true, false, false},
+		)),
+	))
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
+}
+
+func (s *readSuite) TestReadFrom_Separator() {
+	// The comma is a plain character when the separator is ';'.
+	input := "id;label\n1;a,b\n2;\"c;d\"\n"
+
+	got, err := ReadFrom(strings.NewReader(input), &Options{Separator: ';'})
+	s.Require().NoError(err)
+
+	want := gframe.Must(gframe.New(
+		gframe.Int64Col("id", []int64{1, 2}),
+		gframe.StringCol("label", []string{"a,b", "c;d"}),
+	))
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
+}
+
+func (s *readSuite) TestReadFrom_BadSeparator() {
+	_, err := ReadFrom(strings.NewReader("a\n1\n"), &Options{Separator: '"'})
+	s.Require().Error(err)
+}
+
 func TestRead(t *testing.T) {
 	suite.Run(t, &readSuite{})
 }

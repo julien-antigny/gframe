@@ -57,7 +57,8 @@ func readFrom(
 		return nil, err
 	}
 
-	s, err := inferSchema(first)
+	f := newFormat(o)
+	s, err := inferSchema(first, f)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +72,7 @@ func readFrom(
 	// are in progress, the splitter waits.
 	results := make(chan chan result, workers)
 	stop := make(chan struct{})
-	go readBlocks(sp, first, s, results, stop)
+	go readBlocks(sp, first, s, f, results, stop)
 
 	var dfs []*gframe.DataFrame
 	for ch := range results {
@@ -90,7 +91,7 @@ func readFrom(
 // order. It stops at the end of the file, after a read error, or when
 // stop is closed.
 func readBlocks(
-	sp *splitter, first block, s schema,
+	sp *splitter, first block, s schema, f format,
 	results chan<- chan result, stop <-chan struct{},
 ) {
 	defer close(results)
@@ -106,7 +107,7 @@ func readBlocks(
 		}
 
 		go func(b block, skipHeader bool, line int) {
-			df, err := b.toDataFrame(s, skipHeader, line)
+			df, err := b.toDataFrame(s, f, skipHeader, line)
 			ch <- result{df: df, err: err}
 		}(b, skipHeader, line)
 		line += bytes.Count(b, []byte{'\n'})

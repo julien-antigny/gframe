@@ -41,7 +41,7 @@ func (s *schemaSuite) TestInferSchema() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			got, err := inferSchema(block(tt.block))
+			got, err := inferSchema(block(tt.block), comma)
 			s.Require().NoError(err)
 			s.Equal(tt.want, got)
 		})
@@ -49,7 +49,7 @@ func (s *schemaSuite) TestInferSchema() {
 }
 
 func (s *schemaSuite) TestInferSchema_WrongFieldCount() {
-	_, err := inferSchema(block("a,b\n1,2,3\n"))
+	_, err := inferSchema(block("a,b\n1,2,3\n"), comma)
 	s.Require().Error(err)
 }
 
@@ -91,6 +91,14 @@ func (s *schemaSuite) TestWithTypes_UnsupportedType() {
 		"id": gframe.ListInt64,
 	})
 	s.Require().ErrorContains(err, `types: column "id": unsupported`)
+}
+
+func (s *schemaSuite) TestInferSchema_NullValues() {
+	got, err := inferSchema(
+		block("id\n1\nNA\n3\n"), format{sep: ',', nulls: []string{"NA"}},
+	)
+	s.Require().NoError(err)
+	s.Equal(schema{{"id", gframe.Int64}}, got)
 }
 
 func TestSchema(t *testing.T) {

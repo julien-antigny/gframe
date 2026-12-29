@@ -115,7 +115,7 @@ func (s *parseSuite) TestColumnBuilder_BadValue() {
 	s.Require().EqualError(err, `cannot parse "12,5" as float64`)
 }
 
-// buildColumn builds a column named c from values.
+// buildColumn builds a column named c from values. An empty value is null.
 func (s *parseSuite) buildColumn(
 	dtype gframe.DType, values []string,
 ) (gframe.Column, error) {
@@ -123,6 +123,10 @@ func (s *parseSuite) buildColumn(
 	s.Require().NoError(err)
 
 	for _, v := range values {
+		if v == "" {
+			b.addNull()
+			continue
+		}
 		if err := b.add(v); err != nil {
 			return nil, err
 		}
