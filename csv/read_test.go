@@ -74,15 +74,23 @@ func (s *readSuite) TestReadFrom_HeaderOnly() {
 	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 }
 
-func (s *readSuite) TestReadFrom_ErrorInALaterBlock() {
-	// With blocks of 6 bytes, the first block is "id\n1\n" and the
-	// second is "2\n3\nx\n": x is row 2 of the second block.
-	input := "id\n1\n2\n3\nx\n5\n"
+func (s *readSuite) TestReadFrom_ErrorGivesTheLineInTheFile() {
+	// x is on line 5: the quoted field "a\nb" takes lines 2 and 3.
+	input := "id,name\n" +
+		"1,\"a\nb\"\n" +
+		"2,c\n" +
+		"x,d\n"
 
-	_, err := readFrom(strings.NewReader(input), 6, 2)
-	s.Require().EqualError(
-		err, `row 2, column "id": cannot parse "x" as int64`,
-	)
+	// x must not be in the first block: it would make id a string column.
+	// With 16 or 20 bytes, x is in the second block.
+	for _, size := range []int{16, 20} {
+		s.Run(fmt.Sprintf("size=%d", size), func() {
+			_, err := readFrom(strings.NewReader(input), size, 2)
+			s.Require().EqualError(
+				err, `line 5, column "id": cannot parse "x" as int64`,
+			)
+		})
+	}
 }
 
 func TestRead(t *testing.T) {

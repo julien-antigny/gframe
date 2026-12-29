@@ -1,6 +1,7 @@
 package csv
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -81,7 +82,8 @@ func readBlocks(
 ) {
 	defer close(results)
 
-	b, skipHeader := first, true
+	// line is the line number of b in the file.
+	b, skipHeader, line := first, true, 1
 	for {
 		ch := make(chan result, 1)
 		select {
@@ -90,10 +92,11 @@ func readBlocks(
 			return
 		}
 
-		go func(b block, skipHeader bool) {
-			df, err := b.toDataFrame(s, skipHeader)
+		go func(b block, skipHeader bool, line int) {
+			df, err := b.toDataFrame(s, skipHeader, line)
 			ch <- result{df: df, err: err}
-		}(b, skipHeader)
+		}(b, skipHeader, line)
+		line += bytes.Count(b, []byte{'\n'})
 
 		next, err := sp.next()
 		if errors.Is(err, io.EOF) {

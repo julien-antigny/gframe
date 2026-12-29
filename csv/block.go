@@ -15,8 +15,9 @@ type block []byte
 
 // toDataFrame converts the rows of b to a DataFrame with the columns of s.
 // If skipHeader is true, the first line of b is the header: it is skipped.
+// firstLine is the line number of b in the file, used in errors.
 func (b block) toDataFrame(
-	s schema, skipHeader bool,
+	s schema, skipHeader bool, firstLine int,
 ) (*gframe.DataFrame, error) {
 	r := stdcsv.NewReader(bytes.NewReader(b))
 	r.FieldsPerRecord = len(s)
@@ -24,7 +25,7 @@ func (b block) toDataFrame(
 
 	if skipHeader {
 		if _, err := r.Read(); err != nil && !errors.Is(err, io.EOF) {
-			return nil, err
+			return nil, shiftLines(err, firstLine-1)
 		}
 	}
 
@@ -39,19 +40,21 @@ func (b block) toDataFrame(
 		builders[i] = builder
 	}
 
-	for row := 0; ; row++ {
+	for {
 		record, err := r.Read()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return nil, err
+			return nil, shiftLines(err, firstLine-1)
 		}
 
 		for i, v := range record {
 			if err := builders[i].add(v); err != nil {
+				line, _ := r.FieldPos(i)
 				return nil, fmt.Errorf(
-					"row %d, column %q: %w", row, s[i].name, err,
+					"line %d, column %q: %w",
+					firstLine-1+line, s[i].name, err,
 				)
 			}
 		}
@@ -66,4 +69,19 @@ func (b block) toDataFrame(
 		cols[i] = col
 	}
 	return gframe.New(cols...)
+}
+
+// shiftLines fixes the line numbers of an error from encoding/csv.
+// encoding/csv counts the lines from the start of the block. shiftLines
+// adds offset, the number of lines before the block, to count them from
+// the start of the file. Other errors are returned unchanged.
+func shiftLines(err error, offset int) error {
+	var pe *stdcsv.ParseError
+	if !errors.As(err, &pe) {
+		return err
+	}
+	shifted := *pe
+	shifted.StartLine += offset
+	shifted.Line += offset
+	return &shifted
 }

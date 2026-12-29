@@ -70,7 +70,7 @@ func (s *blockSuite) TestToDataFrame() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			got, err := block(tt.block).toDataFrame(idName, tt.skipHeader)
+			got, err := block(tt.block).toDataFrame(idName, tt.skipHeader, 1)
 			s.Require().NoError(err)
 			s.True(tt.want.Equal(got), "expected:\n%v\ngot:\n%v", tt.want, got)
 		})
@@ -78,15 +78,17 @@ func (s *blockSuite) TestToDataFrame() {
 }
 
 func (s *blockSuite) TestToDataFrame_BadValue() {
-	_, err := block("1,bob\nx,ann\n").toDataFrame(idName, false)
+	// The block starts at line 10 of the file: x is on line 11.
+	_, err := block("1,bob\nx,ann\n").toDataFrame(idName, false, 10)
 	s.Require().EqualError(
-		err, `row 1, column "id": cannot parse "x" as int64`,
+		err, `line 11, column "id": cannot parse "x" as int64`,
 	)
 }
 
 func (s *blockSuite) TestToDataFrame_WrongFieldCount() {
-	_, err := block("1,bob,3\n").toDataFrame(idName, false)
-	s.Require().Error(err)
+	// The block starts at line 3 of the file.
+	_, err := block("1,bob\n2,ann,3\n").toDataFrame(idName, false, 3)
+	s.Require().EqualError(err, "record on line 4: wrong number of fields")
 }
 
 func TestBlock(t *testing.T) {
