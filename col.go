@@ -683,7 +683,8 @@ type internalColumn interface {
 	slice(mask bitmap.Bitmap) Column
 	// validMask returns a bitmap of non-null rows.
 	validMask() bitmap.Bitmap
-	concat(other Column) Column
+	// concat returns c followed by others, which have the type of c.
+	concat(others ...Column) Column
 }
 
 // slicetypedCol implements slice for all typed columns.
@@ -827,166 +828,137 @@ func (c *BoolColumn) slice(mask bitmap.Bitmap) Column {
 		})
 }
 
-// concatTypedCol implements concat for all typed columns.
+// concatTypedCol returns the rows of cols, one column after the other.
+// wrap rebuilds the concrete column type.
 func concatTypedCol[T any](
-	a, b *typedCol[T], wrap func(typedCol[T]) Column,
+	cols []*typedCol[T], wrap func(typedCol[T]) Column,
 ) Column {
-	data := append(
-		append(
-			make([]T, 0, len(a.data)+len(b.data)),
-			a.data...,
-		),
-		b.data...,
-	)
-
-	if !a.hasNulls && !b.hasNulls {
-		return wrap(typedCol[T]{
-			name: a.name,
-			data: data,
-		})
+	total, hasNulls := 0, false
+	for _, col := range cols {
+		total += len(col.data)
+		hasNulls = hasNulls || col.hasNulls
 	}
 
-	valid := bitmap.New(len(data))
-	aMask := a.validMask()
-	bMask := b.validMask()
-
-	for i := range a.data {
-		if aMask.IsSet(i) {
-			valid.Set(i)
-		}
+	data := make([]T, 0, total)
+	for _, col := range cols {
+		data = append(data, col.data...)
+	}
+	if !hasNulls {
+		return wrap(typedCol[T]{name: cols[0].name, data: data})
 	}
 
-	for i := range b.data {
-		if bMask.IsSet(i) {
-			valid.Set(len(a.data) + i)
+	valid := bitmap.New(total)
+	offset := 0
+	for _, col := range cols {
+		mask := col.validMask()
+		for i := range col.data {
+			if mask.IsSet(i) {
+				valid.Set(offset + i)
+			}
 		}
+		offset += len(col.data)
 	}
 
 	return wrap(typedCol[T]{
-		name:     a.name,
+		name:     cols[0].name,
 		data:     data,
 		valid:    valid,
 		hasNulls: true,
 	})
 }
 
-func (c *Float64Column) concat(other Column) Column {
+// typedCols returns first followed by the typedCol of each column of others.
+// Each column of others must have values of type T.
+func typedCols[T any](first *typedCol[T], others []Column) []*typedCol[T] {
+	cols := make([]*typedCol[T], 0, 1+len(others))
+	cols = append(cols, first)
+	for _, o := range others {
+		cols = append(cols, o.(typedColumn[T]).typed())
+	}
+	return cols
+}
+
+func (c *Float64Column) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*Float64Column).typedCol,
-		func(t typedCol[float64],
-		) Column {
-			return &Float64Column{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[float64]) Column { return &Float64Column{t} },
 	)
 }
 
-func (c *Float32Column) concat(other Column) Column {
+func (c *Float32Column) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*Float32Column).typedCol,
-		func(t typedCol[float32],
-		) Column {
-			return &Float32Column{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[float32]) Column { return &Float32Column{t} },
 	)
 }
 
-func (c *Int64Column) concat(other Column) Column {
+func (c *Int64Column) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*Int64Column).typedCol,
-		func(t typedCol[int64],
-		) Column {
-			return &Int64Column{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[int64]) Column { return &Int64Column{t} },
 	)
 }
 
-func (c *ListInt64Column) concat(other Column) Column {
+func (c *ListInt64Column) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*ListInt64Column).typedCol,
-		func(t typedCol[[]int64],
-		) Column {
-			return &ListInt64Column{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[[]int64]) Column { return &ListInt64Column{t} },
 	)
 }
 
-func (c *ListFloat64Column) concat(other Column) Column {
+func (c *ListFloat64Column) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*ListFloat64Column).typedCol,
-		func(t typedCol[[]float64],
-		) Column {
-			return &ListFloat64Column{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[[]float64]) Column { return &ListFloat64Column{t} },
 	)
 }
 
-func (c *ListFloat32Column) concat(other Column) Column {
+func (c *ListFloat32Column) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*ListFloat32Column).typedCol,
-		func(t typedCol[[]float32],
-		) Column {
-			return &ListFloat32Column{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[[]float32]) Column { return &ListFloat32Column{t} },
 	)
 }
 
-func (c *ListStringColumn) concat(other Column) Column {
+func (c *ListStringColumn) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*ListStringColumn).typedCol,
-		func(t typedCol[[]string],
-		) Column {
-			return &ListStringColumn{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[[]string]) Column { return &ListStringColumn{t} },
 	)
 }
 
-func (c *ListBoolColumn) concat(other Column) Column {
+func (c *ListBoolColumn) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*ListBoolColumn).typedCol,
-		func(t typedCol[[]bool],
-		) Column {
-			return &ListBoolColumn{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[[]bool]) Column { return &ListBoolColumn{t} },
 	)
 }
 
-func (c *ListDateColumn) concat(other Column) Column {
+func (c *ListDateColumn) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*ListDateColumn).typedCol,
-		func(t typedCol[[]time.Time],
-		) Column {
-			return &ListDateColumn{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[[]time.Time]) Column { return &ListDateColumn{t} },
 	)
 }
 
-func (c *StringColumn) concat(other Column) Column {
+func (c *StringColumn) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*StringColumn).typedCol,
-		func(t typedCol[string],
-		) Column {
-			return &StringColumn{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[string]) Column { return &StringColumn{t} },
 	)
 }
 
-func (c *DateColumn) concat(other Column) Column {
+func (c *DateColumn) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*DateColumn).typedCol,
-		func(t typedCol[time.Time],
-		) Column {
-			return &DateColumn{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[time.Time]) Column { return &DateColumn{t} },
 	)
 }
 
-func (c *BoolColumn) concat(other Column) Column {
+func (c *BoolColumn) concat(others ...Column) Column {
 	return concatTypedCol(
-		&c.typedCol, &other.(*BoolColumn).typedCol,
-		func(t typedCol[bool],
-		) Column {
-			return &BoolColumn{t}
-		},
+		typedCols(&c.typedCol, others),
+		func(t typedCol[bool]) Column { return &BoolColumn{t} },
 	)
 }
 
