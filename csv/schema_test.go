@@ -53,6 +53,46 @@ func (s *schemaSuite) TestInferSchema_WrongFieldCount() {
 	s.Require().Error(err)
 }
 
+func (s *schemaSuite) TestWithTypes() {
+	inferred := schema{{"id", gframe.Int64}, {"code", gframe.Int64}}
+
+	got, err := inferred.withTypes(map[string]gframe.DType{
+		"code": gframe.String,
+	})
+	s.Require().NoError(err)
+
+	want := schema{{"id", gframe.Int64}, {"code", gframe.String}}
+	s.Equal(want, got)
+	// The inferred schema does not change.
+	s.Equal(gframe.Int64, inferred[1].dtype)
+}
+
+func (s *schemaSuite) TestWithTypes_NoTypes() {
+	inferred := schema{{"id", gframe.Int64}}
+
+	got, err := inferred.withTypes(nil)
+	s.Require().NoError(err)
+	s.Equal(inferred, got)
+}
+
+func (s *schemaSuite) TestWithTypes_UnknownColumn() {
+	inferred := schema{{"id", gframe.Int64}}
+
+	_, err := inferred.withTypes(map[string]gframe.DType{
+		"ID": gframe.String,
+	})
+	s.Require().EqualError(err, `types: no column "ID" in the file`)
+}
+
+func (s *schemaSuite) TestWithTypes_UnsupportedType() {
+	inferred := schema{{"id", gframe.Int64}}
+
+	_, err := inferred.withTypes(map[string]gframe.DType{
+		"id": gframe.ListInt64,
+	})
+	s.Require().ErrorContains(err, `types: column "id": unsupported`)
+}
+
 func TestSchema(t *testing.T) {
 	suite.Run(t, &schemaSuite{})
 }

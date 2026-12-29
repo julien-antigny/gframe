@@ -59,7 +59,7 @@ func BenchmarkRead(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				df, err := readFrom(f, blockSize, workers)
+				df, err := readFrom(f, blockSize, workers, nil)
 				_ = f.Close()
 				if err != nil {
 					b.Fatal(err)

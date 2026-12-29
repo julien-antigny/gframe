@@ -4,7 +4,10 @@ import (
 	"bytes"
 	stdcsv "encoding/csv"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
+	"slices"
 
 	"github.com/julien-antigny/gframe"
 )
@@ -57,5 +60,26 @@ func inferSchema(b block) (schema, error) {
 	return s, nil
 }
 
-// isNull reports whether a cell is null.
-func isNull(s string) bool { return s == "" }
+// withTypes returns s with the types of types, by column name.
+// It fails if a name is not a column of s, or if a type is not
+// supported.
+func (s schema) withTypes(types map[string]gframe.DType) (schema, error) {
+	result := slices.Clone(s)
+	for _, name := range slices.Sorted(maps.Keys(types)) {
+		i := slices.IndexFunc(result, func(c column) bool {
+			return c.name == name
+		})
+		if i < 0 {
+			return nil, fmt.Errorf("types: no column %q in the file", name)
+		}
+		if _, err := newColumnBuilder(types[name], 0); err != nil {
+			return nil, fmt.Errorf("types: column %q: %w", name, err)
+		}
+		result[i].dtype = types[name]
+	}
+	return result, nil
+}
+
+func isNull(s string) bool {
+	return s == ""
+}

@@ -13,21 +13,22 @@ import (
 const blockSize = 1 << 20 // 1 MiB
 
 // Read reads the CSV file at path. See ReadFrom.
-func Read(path string) (*gframe.DataFrame, error) {
+func Read(path string, opts *Options) (*gframe.DataFrame, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 
-	return ReadFrom(f)
+	return ReadFrom(f, opts)
 }
 
 // ReadFrom reads a CSV file from r. The first line holds the column names.
 // The type of each column is guessed from the first rows, and an empty
 // cell is null. The blocks of the file are read on all cores.
-func ReadFrom(r io.Reader) (*gframe.DataFrame, error) {
-	return readFrom(r, blockSize, runtime.GOMAXPROCS(0))
+// opts changes these defaults; it may be nil.
+func ReadFrom(r io.Reader, opts *Options) (*gframe.DataFrame, error) {
+	return readFrom(r, blockSize, runtime.GOMAXPROCS(0), opts)
 }
 
 // result is the DataFrame of one block, or the error found in it.
@@ -38,7 +39,14 @@ type result struct {
 
 // readFrom reads r in blocks of about size bytes, with at most workers
 // blocks read at the same time.
-func readFrom(r io.Reader, size, workers int) (*gframe.DataFrame, error) {
+func readFrom(
+	r io.Reader, size, workers int, opts *Options,
+) (*gframe.DataFrame, error) {
+	var o Options
+	if opts != nil {
+		o = *opts
+	}
+
 	sp := newSplitter(r, size)
 
 	first, err := sp.next()
@@ -50,6 +58,11 @@ func readFrom(r io.Reader, size, workers int) (*gframe.DataFrame, error) {
 	}
 
 	s, err := inferSchema(first)
+	if err != nil {
+		return nil, err
+	}
+
+	s, err = s.withTypes(o.Types)
 	if err != nil {
 		return nil, err
 	}

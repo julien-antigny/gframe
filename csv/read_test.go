@@ -24,7 +24,7 @@ const people = "id,name,score\n" +
 	"5,eve,5.5\n"
 
 func (s *readSuite) TestReadFrom() {
-	got, err := ReadFrom(strings.NewReader(people))
+	got, err := ReadFrom(strings.NewReader(people), nil)
 	s.Require().NoError(err)
 
 	want := gframe.Must(gframe.New(
@@ -42,13 +42,15 @@ func (s *readSuite) TestReadFrom() {
 }
 
 func (s *readSuite) TestReadFrom_SameResultForAnyBlockSize() {
-	want, err := readFrom(strings.NewReader(people), 1<<20, 1)
+	want, err := readFrom(strings.NewReader(people), 1<<20, 1, nil)
 	s.Require().NoError(err)
 
 	for _, size := range []int{32, 40, 64} {
 		for _, workers := range []int{1, 4} {
 			s.Run(fmt.Sprintf("size=%d workers=%d", size, workers), func() {
-				got, err := readFrom(strings.NewReader(people), size, workers)
+				got, err := readFrom(
+					strings.NewReader(people), size, workers, nil,
+				)
 				s.Require().NoError(err)
 				s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 			})
@@ -57,19 +59,37 @@ func (s *readSuite) TestReadFrom_SameResultForAnyBlockSize() {
 }
 
 func (s *readSuite) TestReadFrom_Empty() {
-	got, err := ReadFrom(strings.NewReader(""))
+	got, err := ReadFrom(strings.NewReader(""), nil)
 	s.Require().NoError(err)
 	s.Equal(0, got.NumColumns())
 	s.Equal(0, got.NumRows())
 }
 
 func (s *readSuite) TestReadFrom_HeaderOnly() {
-	got, err := ReadFrom(strings.NewReader("a,b\n"))
+	got, err := ReadFrom(strings.NewReader("a,b\n"), nil)
 	s.Require().NoError(err)
 
 	want := gframe.Must(gframe.New(
 		gframe.StringCol("a", []string{}),
 		gframe.StringCol("b", []string{}),
+	))
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
+}
+
+func (s *readSuite) TestReadFrom_Types() {
+	input := "zip,city\n01000,Bourg\n75001,Paris\n"
+
+	got, err := ReadFrom(
+		strings.NewReader(input),
+		&Options{
+			Types: map[string]gframe.DType{"zip": gframe.String},
+		},
+	)
+	s.Require().NoError(err)
+
+	want := gframe.Must(gframe.New(
+		gframe.StringCol("zip", []string{"01000", "75001"}),
+		gframe.StringCol("city", []string{"Bourg", "Paris"}),
 	))
 	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
 }
@@ -80,12 +100,12 @@ func (s *readSuite) TestReadFrom_ErrorGivesTheLineInTheFile() {
 		"1,\"a\nb\"\n" +
 		"2,c\n" +
 		"x,d\n"
+	o := &Options{Types: map[string]gframe.DType{"id": gframe.Int64}}
 
-	// x must not be in the first block: it would make id a string column.
 	// With 16 or 20 bytes, x is in the second block.
-	for _, size := range []int{16, 20} {
+	for _, size := range []int{16, 20, 1 << 20} {
 		s.Run(fmt.Sprintf("size=%d", size), func() {
-			_, err := readFrom(strings.NewReader(input), size, 2)
+			_, err := readFrom(strings.NewReader(input), size, 2, o)
 			s.Require().EqualError(
 				err, `line 5, column "id": cannot parse "x" as int64`,
 			)
