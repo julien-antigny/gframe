@@ -777,6 +777,57 @@ func (suite *dataframeSuite) Test_Equal_Lists() {
 	suite.False(a.Equal(c))
 }
 
+func (suite *dataframeSuite) Test_ConcatMany_KeepsOrderAndNulls() {
+	df1 := gframe.Must(gframe.New(
+		gframe.Int64Col("id", []int64{1}),
+		gframe.StringCol("name", []string{"bob"}),
+	))
+	df2 := gframe.Must(gframe.New(
+		gframe.Must(gframe.Int64ColNullable(
+			"id", []int64{0}, []bool{false},
+		)),
+		gframe.StringCol("name", []string{"ann"}),
+	))
+	// Same columns in another order: the result keeps the order of df1.
+	df3 := gframe.Must(gframe.New(
+		gframe.StringCol("name", []string{"eve"}),
+		gframe.Int64Col("id", []int64{3}),
+	))
+
+	got, err := gframe.Concat(df1, df2, df3)
+	suite.Require().NoError(err)
+
+	want := gframe.Must(gframe.New(
+		gframe.Must(gframe.Int64ColNullable(
+			"id", []int64{1, 0, 3}, []bool{true, false, true},
+		)),
+		gframe.StringCol("name", []string{"bob", "ann", "eve"}),
+	))
+	suite.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
+}
+
+func (suite *dataframeSuite) Test_ConcatMany_OneDataFrame() {
+	df := gframe.Must(gframe.New(gframe.Int64Col("id", []int64{1, 2})))
+
+	got, err := gframe.Concat(df)
+	suite.Require().NoError(err)
+	suite.True(df.Equal(got), "got:\n%v", got)
+}
+
+func (suite *dataframeSuite) Test_ConcatMany_NoDataFrame() {
+	_, err := gframe.Concat()
+	suite.Require().EqualError(err, "concat: no DataFrame given")
+}
+
+func (suite *dataframeSuite) Test_ConcatMany_TypeMismatch() {
+	df1 := gframe.Must(gframe.New(gframe.Int64Col("id", []int64{1})))
+	df2 := gframe.Must(gframe.New(gframe.Int64Col("id", []int64{2})))
+	df3 := gframe.Must(gframe.New(gframe.StringCol("id", []string{"x"})))
+
+	_, err := gframe.Concat(df1, df2, df3)
+	suite.Require().Error(err)
+}
+
 func TestDataFrame(t *testing.T) {
 	suite.Run(t, &dataframeSuite{})
 }

@@ -4,6 +4,7 @@ package gframe
 import (
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/julien-antigny/gframe/internal/bitmap"
@@ -127,11 +128,51 @@ func (df *DataFrame) AddColumn(col Column) (*DataFrame, error) {
 	return New(cols...)
 }
 
-// Concat returns a new DataFrame with the rows of df followed by those of other.
+// Concat returns a new DataFrame with the rows of df, then those of other.
 // Both DataFrames must have the same column names and types.
 func (df *DataFrame) Concat(other *DataFrame) (*DataFrame, error) {
+	return Concat(df, other)
+}
+
+// Concat returns a new DataFrame with the rows of each DataFrame of dfs,
+// in order. They must all have the same column names and types.
+// The columns keep the order of the first DataFrame.
+// It copies each value once, so it is faster than calling
+// DataFrame.Concat in a loop.
+func Concat(dfs ...*DataFrame) (*DataFrame, error) {
+	if len(dfs) == 0 {
+		return nil, fmt.Errorf("concat: no DataFrame given")
+	}
+
+	first := dfs[0]
+	for _, df := range dfs[1:] {
+		if err := checkSameColumns(first, df); err != nil {
+			return nil, err
+		}
+	}
+
+	// Each column is concatenated in its own goroutine.
+	result := make([]Column, len(first.columns))
+	var wg sync.WaitGroup
+	for i, col := range first.columns {
+		others := make([]Column, len(dfs)-1)
+		for j, df := range dfs[1:] {
+			others[j] = Must(df.Column(col.Name()))
+		}
+		wg.Go(func() {
+			result[i] = col.(internalColumn).concat(others...)
+		})
+	}
+	wg.Wait()
+
+	return New(result...)
+}
+
+// checkSameColumns returns an error if other does not have the same
+// column names and types as df.
+func checkSameColumns(df, other *DataFrame) error {
 	if df.NumColumns() != other.NumColumns() {
-		return nil, fmt.Errorf(
+		return fmt.Errorf(
 			"concat: column count mismatch (%d vs %d)",
 			df.NumColumns(),
 			other.NumColumns(),
@@ -142,13 +183,13 @@ func (df *DataFrame) Concat(other *DataFrame) (*DataFrame, error) {
 		otherCol := Must(other.Column(col))
 		dfCol, err := df.Column(col)
 		if err != nil {
-			return nil, fmt.Errorf(
+			return fmt.Errorf(
 				"concat: column %q not found in left dataframe",
 				col,
 			)
 		}
 		if dfCol.Type() != otherCol.Type() {
-			return nil, fmt.Errorf(
+			return fmt.Errorf(
 				"concat: column %q type mismatch (%v vs %v)",
 				col,
 				dfCol.Type(),
@@ -156,14 +197,7 @@ func (df *DataFrame) Concat(other *DataFrame) (*DataFrame, error) {
 			)
 		}
 	}
-
-	result := make([]Column, len(df.columns))
-	for i, col := range df.columns {
-		otherCol := Must(other.Column(col.Name()))
-		result[i] = col.(internalColumn).concat(otherCol)
-	}
-
-	return New(result...)
+	return nil
 }
 
 // Select returns a new DataFrame with only the given columns, in that order.
