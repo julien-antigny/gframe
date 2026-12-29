@@ -1,9 +1,10 @@
 package spec_test
 
-// Spec: CSV reading
+// Spec: CSV reading and writing
 //
 // csv.Read and csv.ReadFrom read a CSV file into a DataFrame. The first
 // line holds the column names, unless Options.NoHeader is set.
+// csv.Write and csv.WriteTo write a DataFrame as CSV.
 //
 // R1. The type of each column is the first of bool, int64, float64, date
 //     and string that accepts all its values in the first rows.
@@ -17,11 +18,15 @@ package spec_test
 //     columns with the same name are an error. Without a header, the
 //     columns are column_1, column_2, ...
 // R6. A read error gives the line in the file and the column.
+// R7. A DataFrame written then read gives the same DataFrame. Options.Types
+//     is needed for a float32 column, and for a string column that holds
+//     only numbers.
 
 import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/julien-antigny/gframe"
 	"github.com/julien-antigny/gframe/csv"
@@ -168,6 +173,30 @@ func (s *csvSuite) Test_R6_WrongFieldCountGivesTheLine() {
 	s.Require().EqualError(
 		err, "csv: record on line 3: wrong number of fields",
 	)
+}
+
+func (s *csvSuite) Test_R7_WrittenThenReadGivesTheSameDataFrame() {
+	at := time.Date(2026, 12, 28, 10, 30, 0, 0, time.UTC)
+	expected := s.FromRows(
+		[]string{
+			"b:bool", "i:int64", "f:float64", "f32:float32",
+			"d:date", "s:string", "code:string",
+		},
+		[]any{true, 1, 1.5, 0.1, "2026-12-28", "a,b", "007"},
+		[]any{nil, nil, nil, nil, nil, nil, nil},
+		[]any{false, -2, 1e21, 2.5, at, "say \"hi\"\nnow", "42"},
+	)
+
+	var sb strings.Builder
+	s.Require().NoError(csv.WriteTo(&sb, expected, nil))
+
+	result := s.read(sb.String(), &csv.Options{
+		Types: map[string]gframe.DType{
+			"f32":  gframe.Float32,
+			"code": gframe.String,
+		},
+	})
+	s.AssertDataFrameEqual(expected, result, "csv.WriteTo then ReadFrom")
 }
 
 func TestCSV(t *testing.T) {

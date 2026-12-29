@@ -13,6 +13,7 @@ The examples use a table of orders with the columns `order_id` (int64),
 - [Read a Parquet file](#read-a-parquet-file)
 - [Write a Parquet file](#write-a-parquet-file)
 - [Read a CSV file](#read-a-csv-file)
+- [Write a CSV file](#write-a-csv-file)
 - [Lazy evaluation (Parquet)](#lazy-evaluation-parquet)
 - [Build a DataFrame manually](#build-a-dataframe-manually)
 - [List columns](#list-columns)
@@ -112,6 +113,25 @@ df, err := csv.Read("cities.csv", &csv.Options{
 Use `ReadFrom` to read from any `io.Reader`. See the
 [package doc](https://pkg.go.dev/github.com/julien-antigny/gframe/csv) for
 all the rules.
+
+## Write a CSV file
+
+```go
+err := csv.Write("orders.csv", df, nil) // to a file
+err  = csv.WriteTo(w, df, nil)          // to any io.Writer
+```
+
+`WriteOptions` changes the separator, removes the header, or writes nulls
+as a given text:
+
+```go
+err := csv.Write("orders.csv", df, &csv.WriteOptions{
+	Separator: ';',
+	NullValue: "NA",
+})
+```
+
+[List columns](#list-columns) cannot be written to CSV and return an error.
 
 ## Lazy evaluation (Parquet)
 

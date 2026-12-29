@@ -103,7 +103,8 @@ parts, or `parquet.WriteStream` to write it to a file.
 - **Groups:** count, sum, mean, min, max, distinct count.
 - **Computed columns:** arithmetic, comparisons, shift, cumulative sum, custom
   functions.
-- **Input and output:** Parquet, Go structs (input only), JSON (output only).
+- **Input and output:** Parquet, CSV, Go structs (input only), JSON (output
+  only).
 
 ## Documentation
 
