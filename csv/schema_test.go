@@ -1,0 +1,58 @@
+package csv
+
+import (
+	"testing"
+
+	"github.com/julien-antigny/gframe"
+	"github.com/stretchr/testify/suite"
+)
+
+type schemaSuite struct {
+	suite.Suite
+}
+
+func (s *schemaSuite) TestInferSchema() {
+	tests := []struct {
+		name  string
+		block string
+		want  schema
+	}{
+		{
+			"one type per column",
+			"id,name,price\n1,bob,2.5\n2,ann,3\n",
+			schema{
+				{"id", gframe.Int64},
+				{"name", gframe.String},
+				{"price", gframe.Float64},
+			},
+		},
+		{
+			"nulls do not count",
+			"id,x\n,a\n3,b\n",
+			schema{{"id", gframe.Int64}, {"x", gframe.String}},
+		},
+		{
+			"header only",
+			"a,b\n",
+			schema{{"a", gframe.String}, {"b", gframe.String}},
+		},
+		{"empty block", "", nil},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			got, err := inferSchema(block(tt.block))
+			s.Require().NoError(err)
+			s.Equal(tt.want, got)
+		})
+	}
+}
+
+func (s *schemaSuite) TestInferSchema_WrongFieldCount() {
+	_, err := inferSchema(block("a,b\n1,2,3\n"))
+	s.Require().Error(err)
+}
+
+func TestSchema(t *testing.T) {
+	suite.Run(t, &schemaSuite{})
+}

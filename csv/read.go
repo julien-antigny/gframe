@@ -1,0 +1,113 @@
+package csv
+
+import (
+	"errors"
+	"io"
+	"os"
+	"runtime"
+
+	"github.com/julien-antigny/gframe"
+)
+
+const blockSize = 1 << 20 // 1 MiB
+
+// Read reads the CSV file at path. See ReadFrom.
+func Read(path string) (*gframe.DataFrame, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+
+	return ReadFrom(f)
+}
+
+// ReadFrom reads a CSV file from r. The first line holds the column names.
+// The type of each column is guessed from the first rows, and an empty
+// cell is null. The blocks of the file are read on all cores.
+func ReadFrom(r io.Reader) (*gframe.DataFrame, error) {
+	return readFrom(r, blockSize, runtime.GOMAXPROCS(0))
+}
+
+// result is the DataFrame of one block, or the error found in it.
+type result struct {
+	df  *gframe.DataFrame
+	err error
+}
+
+// readFrom reads r in blocks of about size bytes, with at most workers
+// blocks read at the same time.
+func readFrom(r io.Reader, size, workers int) (*gframe.DataFrame, error) {
+	sp := newSplitter(r, size)
+
+	first, err := sp.next()
+	if errors.Is(err, io.EOF) {
+		return gframe.New()
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	s, err := inferSchema(first)
+	if err != nil {
+		return nil, err
+	}
+
+	// One result channel per block, in file order. When workers blocks
+	// are in progress, the splitter waits.
+	results := make(chan chan result, workers)
+	stop := make(chan struct{})
+	go readBlocks(sp, first, s, results, stop)
+
+	var dfs []*gframe.DataFrame
+	for ch := range results {
+		res := <-ch
+		if res.err != nil {
+			close(stop)
+			return nil, res.err
+		}
+		dfs = append(dfs, res.df)
+	}
+	return gframe.Concat(dfs...)
+}
+
+// readBlocks converts first, then each next block of sp, each in its own
+// goroutine. It sends one result channel per block to results, in file
+// order. It stops at the end of the file, after a read error, or when
+// stop is closed.
+func readBlocks(
+	sp *splitter, first block, s schema,
+	results chan<- chan result, stop <-chan struct{},
+) {
+	defer close(results)
+
+	b, skipHeader := first, true
+	for {
+		ch := make(chan result, 1)
+		select {
+		case results <- ch:
+		case <-stop:
+			return
+		}
+
+		go func(b block, skipHeader bool) {
+			df, err := b.toDataFrame(s, skipHeader)
+			ch <- result{df: df, err: err}
+		}(b, skipHeader)
+
+		next, err := sp.next()
+		if errors.Is(err, io.EOF) {
+			return
+		}
+		if err != nil {
+			ch := make(chan result, 1)
+			ch <- result{err: err}
+			select {
+			case results <- ch:
+			case <-stop:
+			}
+			return
+		}
+		b, skipHeader = next, false
+	}
+}
