@@ -14,24 +14,17 @@ import (
 type block []byte
 
 // toDataFrame converts the rows of b to a DataFrame with the columns of s.
-// If skipHeader is true, the first line of b is the header: it is skipped.
-// f says how the cells are written. firstLine is the line number of b
-// in the file, used in errors.
+// b holds data rows only. f says how the cells are written. firstLine is
+// the line number of b in the file, used in errors.
 func (b block) toDataFrame(
-	s schema, f format, skipHeader bool, firstLine int,
+	s schema, f format, firstLine int,
 ) (*gframe.DataFrame, error) {
 	r := f.newReader(b)
 	r.FieldsPerRecord = len(s)
 	r.ReuseRecord = true
 
-	if skipHeader {
-		if _, err := r.Read(); err != nil && !errors.Is(err, io.EOF) {
-			return nil, shiftLines(err, firstLine-1)
-		}
-	}
-
 	// A block has about one row per line end.
-	rows := bytes.Count(b, []byte{'\n'})
+	rows := countLines(b)
 	builders := make([]columnBuilder, len(s))
 	for i, c := range s {
 		builder, err := newColumnBuilder(c.dtype, rows)
@@ -89,4 +82,9 @@ func shiftLines(err error, offset int) error {
 	shifted.StartLine += offset
 	shifted.Line += offset
 	return &shifted
+}
+
+// countLines returns the number of line ends in b.
+func countLines(b []byte) int {
+	return bytes.Count(b, []byte{'\n'})
 }

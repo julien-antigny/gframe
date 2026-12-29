@@ -1,6 +1,7 @@
 package csv
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -21,20 +22,30 @@ type column struct {
 	dtype gframe.DType
 }
 
-// inferSchema reads the header of b, then guesses the type of each column
-// from its first sampleRows rows. An empty block gives an empty schema.
-func inferSchema(b block, f format) (schema, error) {
+// readHeader reads the first line of b, which holds the column names.
+// It returns the names, the rest of b, and the number of lines of the
+// header: more than one if a quoted name holds a line end.
+// An empty block gives io.EOF.
+func readHeader(b block, f format) ([]string, block, int, error) {
 	r := f.newReader(b)
-
-	header, err := r.Read()
-	if errors.Is(err, io.EOF) {
-		return nil, nil
-	}
+	names, err := r.Read()
 	if err != nil {
-		return nil, err
+		return nil, nil, 0, err
 	}
+	end := r.InputOffset()
 
-	values := make([][]string, len(header)) // non-null values per column
+	// The header takes one line, plus one per line end inside a name.
+	header := bytes.TrimSuffix(b[:end], []byte{'\n'})
+	return names, b[end:], 1 + countLines(header), nil
+}
+
+// inferSchema guesses the type of each column of names from the first
+// sampleRows rows of b. b holds data rows only.
+func inferSchema(names []string, b block, f format) (schema, error) {
+	r := f.newReader(b)
+	r.FieldsPerRecord = len(names)
+
+	values := make([][]string, len(names)) // non-null values per column
 	for range sampleRows {
 		record, err := r.Read()
 		if errors.Is(err, io.EOF) {
@@ -51,8 +62,8 @@ func inferSchema(b block, f format) (schema, error) {
 		}
 	}
 
-	s := make(schema, len(header))
-	for i, name := range header {
+	s := make(schema, len(names))
+	for i, name := range names {
 		s[i] = column{name: name, dtype: inferType(values[i])}
 	}
 	return s, nil

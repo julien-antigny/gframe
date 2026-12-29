@@ -1,6 +1,7 @@
 package csv
 
 import (
+	"io"
 	"testing"
 
 	"github.com/julien-antigny/gframe"
@@ -11,15 +12,59 @@ type schemaSuite struct {
 	suite.Suite
 }
 
+func (s *schemaSuite) TestReadHeader() {
+	tests := []struct {
+		name      string
+		block     string
+		wantNames []string
+		wantRest  string
+		wantLines int
+	}{
+		{
+			"header and rows",
+			"id,name\n1,bob\n",
+			[]string{"id", "name"},
+			"1,bob\n",
+			1,
+		},
+		{"header only", "id,name\n", []string{"id", "name"}, "", 1},
+		{"no final line end", "id,name", []string{"id", "name"}, "", 1},
+		{
+			"quoted name with a line end",
+			"\"first\nname\",id\nbob,1\n",
+			[]string{"first\nname", "id"},
+			"bob,1\n",
+			2,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			names, rest, lines, err := readHeader(block(tt.block), comma)
+			s.Require().NoError(err)
+			s.Equal(tt.wantNames, names)
+			s.Equal(tt.wantRest, string(rest))
+			s.Equal(tt.wantLines, lines)
+		})
+	}
+}
+
+func (s *schemaSuite) TestReadHeader_EmptyBlock() {
+	_, _, _, err := readHeader(block(""), comma)
+	s.Require().ErrorIs(err, io.EOF)
+}
+
 func (s *schemaSuite) TestInferSchema() {
 	tests := []struct {
 		name  string
+		names []string
 		block string
 		want  schema
 	}{
 		{
 			"one type per column",
-			"id,name,price\n1,bob,2.5\n2,ann,3\n",
+			[]string{"id", "name", "price"},
+			"1,bob,2.5\n2,ann,3\n",
 			schema{
 				{"id", gframe.Int64},
 				{"name", gframe.String},
@@ -28,20 +73,21 @@ func (s *schemaSuite) TestInferSchema() {
 		},
 		{
 			"nulls do not count",
-			"id,x\n,a\n3,b\n",
+			[]string{"id", "x"},
+			",a\n3,b\n",
 			schema{{"id", gframe.Int64}, {"x", gframe.String}},
 		},
 		{
-			"header only",
-			"a,b\n",
+			"no rows",
+			[]string{"a", "b"},
+			"",
 			schema{{"a", gframe.String}, {"b", gframe.String}},
 		},
-		{"empty block", "", nil},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			got, err := inferSchema(block(tt.block), comma)
+			got, err := inferSchema(tt.names, block(tt.block), comma)
 			s.Require().NoError(err)
 			s.Equal(tt.want, got)
 		})
@@ -49,8 +95,18 @@ func (s *schemaSuite) TestInferSchema() {
 }
 
 func (s *schemaSuite) TestInferSchema_WrongFieldCount() {
-	_, err := inferSchema(block("a,b\n1,2,3\n"), comma)
+	_, err := inferSchema([]string{"a", "b"}, block("1,2,3\n"), comma)
 	s.Require().Error(err)
+}
+
+func (s *schemaSuite) TestInferSchema_NullValues() {
+	got, err := inferSchema(
+		[]string{"id"},
+		block("1\nNA\n3\n"),
+		format{sep: ',', nulls: []string{"NA"}},
+	)
+	s.Require().NoError(err)
+	s.Equal(schema{{"id", gframe.Int64}}, got)
 }
 
 func (s *schemaSuite) TestWithTypes() {
@@ -91,14 +147,6 @@ func (s *schemaSuite) TestWithTypes_UnsupportedType() {
 		"id": gframe.ListInt64,
 	})
 	s.Require().ErrorContains(err, `types: column "id": unsupported`)
-}
-
-func (s *schemaSuite) TestInferSchema_NullValues() {
-	got, err := inferSchema(
-		block("id\n1\nNA\n3\n"), format{sep: ',', nulls: []string{"NA"}},
-	)
-	s.Require().NoError(err)
-	s.Equal(schema{{"id", gframe.Int64}}, got)
 }
 
 func TestSchema(t *testing.T) {

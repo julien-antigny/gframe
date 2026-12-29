@@ -1,7 +1,6 @@
 package csv
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -57,10 +56,21 @@ func readFrom(
 		return nil, err
 	}
 
+	// Take the header out of the first block. The data starts on the
+	// line after the header.
 	f := newFormat(o)
-	s, err := inferSchema(first, f)
+	names, first, headerLines, err := readHeader(first, f)
+	if errors.Is(err, io.EOF) {
+		return gframe.New()
+	}
 	if err != nil {
 		return nil, err
+	}
+	line := 1 + headerLines
+
+	s, err := inferSchema(names, first, f)
+	if err != nil {
+		return nil, shiftLines(err, line-1)
 	}
 
 	s, err = s.withTypes(o.Types)
@@ -72,7 +82,7 @@ func readFrom(
 	// are in progress, the splitter waits.
 	results := make(chan chan result, workers)
 	stop := make(chan struct{})
-	go readBlocks(sp, first, s, f, results, stop)
+	go readBlocks(sp, first, line, s, f, results, stop)
 
 	var dfs []*gframe.DataFrame
 	for ch := range results {
@@ -86,18 +96,18 @@ func readFrom(
 	return gframe.Concat(dfs...)
 }
 
-// readBlocks converts first, then each next block of sp, each in its own
-// goroutine. It sends one result channel per block to results, in file
-// order. It stops at the end of the file, after a read error, or when
-// stop is closed.
+// readBlocks converts first, which starts on line firstLine of the file,
+// then each next block of sp, each in its own goroutine. It sends one
+// result channel per block to results, in file order. It stops at the
+// end of the file, after a read error, or when stop is closed.
 func readBlocks(
-	sp *splitter, first block, s schema, f format,
+	sp *splitter, first block, firstLine int, s schema, f format,
 	results chan<- chan result, stop <-chan struct{},
 ) {
 	defer close(results)
 
 	// line is the line number of b in the file.
-	b, skipHeader, line := first, true, 1
+	b, line := first, firstLine
 	for {
 		ch := make(chan result, 1)
 		select {
@@ -106,11 +116,11 @@ func readBlocks(
 			return
 		}
 
-		go func(b block, skipHeader bool, line int) {
-			df, err := b.toDataFrame(s, f, skipHeader, line)
+		go func(b block, line int) {
+			df, err := b.toDataFrame(s, f, line)
 			ch <- result{df: df, err: err}
-		}(b, skipHeader, line)
-		line += bytes.Count(b, []byte{'\n'})
+		}(b, line)
+		line += countLines(b)
 
 		next, err := sp.next()
 		if errors.Is(err, io.EOF) {
@@ -125,6 +135,6 @@ func readBlocks(
 			}
 			return
 		}
-		b, skipHeader = next, false
+		b = next
 	}
 }

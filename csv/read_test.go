@@ -151,6 +151,11 @@ func (s *readSuite) TestReadFrom_BadSeparator() {
 	s.Require().Error(err)
 }
 
+func (s *readSuite) TestReadFrom_WrongFieldCountInTheFirstBlock() {
+	_, err := ReadFrom(strings.NewReader("a,b\n1,2\n3\n"), nil)
+	s.Require().EqualError(err, "record on line 3: wrong number of fields")
+}
+
 func TestRead(t *testing.T) {
 	suite.Run(t, &readSuite{})
 }
