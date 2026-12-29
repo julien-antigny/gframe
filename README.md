@@ -95,6 +95,16 @@ paid, err := parquet.Scan("orders.parquet").
 If the result is too large for memory, use `CollectChunks` to process it in
 parts, or `parquet.WriteStream` to write it to a file.
 
+## Read and write files
+
+```go
+df, err := csv.Read("orders.csv", nil)    // types are guessed
+err = parquet.Write("orders.parquet", df) // CSV to Parquet
+err = csv.Write("paid.csv", paid, nil)    // DataFrame to CSV
+```
+
+See the [guide](doc/guide.md) for the options of each format.
+
 ## Features
 
 - **Columns:** `int64`, `float64`, `float32`, `string`, `bool`, `time.Time` and
@@ -103,7 +113,8 @@ parts, or `parquet.WriteStream` to write it to a file.
 - **Groups:** count, sum, mean, min, max, distinct count.
 - **Computed columns:** arithmetic, comparisons, shift, cumulative sum, custom
   functions.
-- **Input and output:** Parquet, Go structs (input only), JSON (output only).
+- **Input and output:** Parquet, CSV, Go structs (input only), JSON (output
+  only).
 
 ## Documentation
 

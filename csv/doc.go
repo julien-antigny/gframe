@@ -1,4 +1,5 @@
-// Package csv reads CSV files into GFrame DataFrames, on all cores.
+// Package csv reads CSV files into GFrame DataFrames, on all cores, and
+// writes DataFrames as CSV.
 //
 //	df, err := csv.Read("orders.csv", nil)
 //
@@ -7,6 +8,8 @@
 //		NullValues: []string{"NA"},
 //		Types:      map[string]gframe.DType{"zip": gframe.String},
 //	})
+//
+//	err := csv.Write("out.csv", df, nil)
 //
 // # Column names
 //
@@ -31,8 +34,17 @@
 //
 //	csv: line 1042, column "amount": cannot parse "12,5" as float64
 //
+// # Writing
+//
+// Write and WriteTo write a header line, then one line per row. A null is
+// written as WriteOptions.NullValue, an empty cell by default. A list
+// column cannot be written.
+//
 // # Limits
 //
 // Empty lines are skipped. In a file with a single column, a line that
 // holds only a null is empty, so it is lost without an error.
+//
+// An empty string is written as an empty cell, so it is read back as a
+// null.
 package csv
