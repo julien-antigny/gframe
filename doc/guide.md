@@ -12,6 +12,7 @@ The examples use a table of orders with the columns `order_id` (int64),
 - [Immutability](#immutability)
 - [Read a Parquet file](#read-a-parquet-file)
 - [Write a Parquet file](#write-a-parquet-file)
+- [Read a CSV file](#read-a-csv-file)
 - [Lazy evaluation (Parquet)](#lazy-evaluation-parquet)
 - [Build a DataFrame manually](#build-a-dataframe-manually)
 - [List columns](#list-columns)
@@ -88,6 +89,29 @@ err  = parquet.WriteTo(w, df)              // to any io.Writer
 
 Both write a single row group. To write several, use `NewSinkWriter` and call
 `WriteChunk` once per row group, or use [`WriteStream`](#lazy-evaluation-parquet).
+
+## Read a CSV file
+
+The type of each column is guessed from the first rows. Empty cells are null.
+
+```go
+df, err := csv.Read("orders.csv", nil)
+```
+
+`Options` changes the defaults. `Types` forces the type of a column, for
+example to keep the zeros of a code like `007`:
+
+```go
+df, err := csv.Read("cities.csv", &csv.Options{
+	Separator:  ';',
+	NullValues: []string{"NA"},
+	Types:      map[string]gframe.DType{"zip": gframe.String},
+})
+```
+
+Use `ReadFrom` to read from any `io.Reader`. See the
+[package doc](https://pkg.go.dev/github.com/julien-antigny/gframe/csv) for
+all the rules.
 
 ## Lazy evaluation (Parquet)
 

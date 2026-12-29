@@ -1,0 +1,38 @@
+// Package csv reads CSV files into GFrame DataFrames, on all cores.
+//
+//	df, err := csv.Read("orders.csv", nil)
+//
+//	df, err := csv.Read("cities.csv", &csv.Options{
+//		Separator:  ';',
+//		NullValues: []string{"NA"},
+//		Types:      map[string]gframe.DType{"zip": gframe.String},
+//	})
+//
+// # Column names
+//
+// The first line gives the column names. An empty name becomes column_N,
+// N being its position. Two columns with the same name are an error.
+// With Options.NoHeader, the columns are column_1, column_2, and so on.
+//
+// # Types
+//
+// The type of each column is guessed from the first rows: bool, int64,
+// float64, date or string. Options.Types forces it, for example to keep
+// the zeros of a code like 007, or when a later value does not fit.
+//
+// # Nulls
+//
+// An empty cell, or a value of Options.NullValues, is null. A column with
+// only nulls is a string column.
+//
+// # Errors
+//
+// Errors give the line in the file and the column:
+//
+//	csv: line 1042, column "amount": cannot parse "12,5" as float64
+//
+// # Limits
+//
+// Empty lines are skipped. In a file with a single column, a line that
+// holds only a null is empty, so it is lost without an error.
+package csv

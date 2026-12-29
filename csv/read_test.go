@@ -153,7 +153,68 @@ func (s *readSuite) TestReadFrom_BadSeparator() {
 
 func (s *readSuite) TestReadFrom_WrongFieldCountInTheFirstBlock() {
 	_, err := ReadFrom(strings.NewReader("a,b\n1,2\n3\n"), nil)
-	s.Require().EqualError(err, "record on line 3: wrong number of fields")
+	s.Require().EqualError(err, "csv: record on line 3: wrong number of fields")
+}
+
+func (s *readSuite) TestReadFrom_NoHeader() {
+	input := "1,bob\n2,ann\n"
+
+	got, err := ReadFrom(strings.NewReader(input), &Options{NoHeader: true})
+	s.Require().NoError(err)
+
+	want := gframe.Must(gframe.New(
+		gframe.Int64Col("column_1", []int64{1, 2}),
+		gframe.StringCol("column_2", []string{"bob", "ann"}),
+	))
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
+}
+
+func (s *readSuite) TestReadFrom_NoHeader_ErrorLine() {
+	// Without a header, x is on line 3 of the file.
+	input := "1\n2\nx\n"
+
+	_, err := ReadFrom(strings.NewReader(input), &Options{
+		NoHeader: true,
+		Types:    map[string]gframe.DType{"column_1": gframe.Int64},
+	})
+	s.Require().EqualError(
+		err, `csv: line 3, column "column_1": cannot parse "x" as int64`,
+	)
+}
+
+func (s *readSuite) TestReadFrom_PandasIndex() {
+	// pandas writes its index with an empty name.
+	input := ",a\n0,x\n1,y\n"
+
+	got, err := ReadFrom(strings.NewReader(input), nil)
+	s.Require().NoError(err)
+
+	want := gframe.Must(gframe.New(
+		gframe.Int64Col("column_1", []int64{0, 1}),
+		gframe.StringCol("a", []string{"x", "y"}),
+	))
+	s.True(want.Equal(got), "expected:\n%v\ngot:\n%v", want, got)
+}
+
+func (s *readSuite) TestReadFrom_SameNameTwice() {
+	_, err := ReadFrom(strings.NewReader("a,a\n1,2\n"), nil)
+	s.Require().EqualError(err, `csv: header: column "a" appears twice`)
+}
+
+func (s *readSuite) TestReadFrom_EmptyLinesFirst() {
+	// x is on line 5: the two empty lines count.
+	input := "\n\nid\n1\nx\n"
+	o := &Options{Types: map[string]gframe.DType{"id": gframe.Int64}}
+
+	// With 1 byte, the first two blocks hold only an empty line.
+	for _, size := range []int{1, 1 << 20} {
+		s.Run(fmt.Sprintf("size=%d", size), func() {
+			_, err := readFrom(strings.NewReader(input), size, 2, o)
+			s.Require().EqualError(
+				err, `line 5, column "id": cannot parse "x" as int64`,
+			)
+		})
+	}
 }
 
 func TestRead(t *testing.T) {

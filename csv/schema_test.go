@@ -54,6 +54,66 @@ func (s *schemaSuite) TestReadHeader_EmptyBlock() {
 	s.Require().ErrorIs(err, io.EOF)
 }
 
+func (s *schemaSuite) TestDefaultNames() {
+	names, err := defaultNames(block("1,bob,2.5\n2,ann,3\n"), comma)
+	s.Require().NoError(err)
+	s.Equal([]string{"column_1", "column_2", "column_3"}, names)
+}
+
+func (s *schemaSuite) TestDefaultNames_EmptyBlock() {
+	_, err := defaultNames(block(""), comma)
+	s.Require().ErrorIs(err, io.EOF)
+}
+
+func (s *schemaSuite) TestCleanNames() {
+	tests := []struct {
+		name  string
+		names []string
+		want  []string
+	}{
+		{"good names", []string{"a", "b"}, []string{"a", "b"}},
+		{
+			"empty names get their position",
+			[]string{"", "a", ""},
+			[]string{"column_1", "a", "column_3"},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			got, err := cleanNames(tt.names)
+			s.Require().NoError(err)
+			s.Equal(tt.want, got)
+		})
+	}
+}
+
+func (s *schemaSuite) TestCleanNames_Twice() {
+	tests := []struct {
+		name    string
+		names   []string
+		wantErr string
+	}{
+		{
+			"same name",
+			[]string{"a", "b", "a"},
+			`header: column "a" appears twice`,
+		},
+		{
+			"empty name gives an existing name",
+			[]string{"column_2", ""},
+			`header: column "column_2" appears twice`,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			_, err := cleanNames(tt.names)
+			s.Require().EqualError(err, tt.wantErr)
+		})
+	}
+}
+
 func (s *schemaSuite) TestInferSchema() {
 	tests := []struct {
 		name  string

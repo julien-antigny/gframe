@@ -39,6 +39,45 @@ func readHeader(b block, f format) ([]string, block, int, error) {
 	return names, b[end:], 1 + countLines(header), nil
 }
 
+// defaultNames returns column_1, column_2, and so on: one name per cell
+// of the first line of b. An empty block gives io.EOF.
+func defaultNames(b block, f format) ([]string, error) {
+	r := f.newReader(b)
+	record, err := r.Read()
+	if err != nil {
+		return nil, err
+	}
+
+	names := make([]string, len(record))
+	for i := range record {
+		names[i] = defaultName(i)
+	}
+	return names, nil
+}
+
+// defaultName returns the name of the column at index i when the file
+// gives none: column_1 for the first column.
+func defaultName(i int) string {
+	return fmt.Sprintf("column_%d", i+1)
+}
+
+// cleanNames names the empty columns column_N, where N is their
+// position, and fails if two columns have the same name.
+func cleanNames(names []string) ([]string, error) {
+	seen := make(map[string]bool, len(names))
+	for i, name := range names {
+		if name == "" {
+			name = defaultName(i)
+			names[i] = name
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("header: column %q appears twice", name)
+		}
+		seen[name] = true
+	}
+	return names, nil
+}
+
 // inferSchema guesses the type of each column of names from the first
 // sampleRows rows of b. b holds data rows only.
 func inferSchema(names []string, b block, f format) (schema, error) {

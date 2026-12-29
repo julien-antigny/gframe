@@ -2,6 +2,7 @@ package csv
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"runtime"
@@ -27,7 +28,11 @@ func Read(path string, opts *Options) (*gframe.DataFrame, error) {
 // cell is null. The blocks of the file are read on all cores.
 // opts changes these defaults; it may be nil.
 func ReadFrom(r io.Reader, opts *Options) (*gframe.DataFrame, error) {
-	return readFrom(r, blockSize, runtime.GOMAXPROCS(0), opts)
+	df, err := readFrom(r, blockSize, runtime.GOMAXPROCS(0), opts)
+	if err != nil {
+		return nil, fmt.Errorf("csv: %w", err)
+	}
+	return df, nil
 }
 
 // result is the DataFrame of one block, or the error found in it.
@@ -47,26 +52,20 @@ func readFrom(
 	}
 
 	sp := newSplitter(r, size)
-
-	first, err := sp.next()
-	if errors.Is(err, io.EOF) {
-		return gframe.New()
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	// Take the header out of the first block. The data starts on the
-	// line after the header.
 	f := newFormat(o)
-	names, first, headerLines, err := readHeader(first, f)
+
+	names, first, line, err := readNames(sp, f, o.NoHeader)
 	if errors.Is(err, io.EOF) {
 		return gframe.New()
 	}
 	if err != nil {
 		return nil, err
 	}
-	line := 1 + headerLines
+
+	names, err = cleanNames(names)
+	if err != nil {
+		return nil, err
+	}
 
 	s, err := inferSchema(names, first, f)
 	if err != nil {
@@ -94,6 +93,42 @@ func readFrom(
 		dfs = append(dfs, res.df)
 	}
 	return gframe.Concat(dfs...)
+}
+
+// readNames reads the first blocks of sp to get the column names: from
+// the header, or column_1, column_2, ... if noHeader is true. It returns
+// the names, the first block of data, and the line where this block
+// starts in the file. A file without any line gives io.EOF.
+func readNames(
+	sp *splitter, f format, noHeader bool,
+) ([]string, block, int, error) {
+	line := 1
+	for {
+		b, err := sp.next()
+		if err != nil {
+			return nil, nil, 0, err
+		}
+
+		var names []string
+		data := b
+		if noHeader {
+			names, err = defaultNames(b, f)
+		} else {
+			var headerLines int
+			names, data, headerLines, err = readHeader(b, f)
+			line += headerLines
+		}
+
+		// The block holds only empty lines: try the next one.
+		if errors.Is(err, io.EOF) {
+			line += countLines(b)
+			continue
+		}
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		return names, data, line, nil
+	}
 }
 
 // readBlocks converts first, which starts on line firstLine of the file,
